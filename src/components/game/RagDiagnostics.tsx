@@ -157,7 +157,7 @@ export function RagDiagnostics() {
                               Keyakinan
                             </span>
                             <span className="text-emerald-400">
-                              {(dec.confidence * 100).toFixed(1)}%
+                              {(dec!.confidence * 100).toFixed(1)}%
                             </span>
                           </div>
                           <div>
@@ -165,23 +165,23 @@ export function RagDiagnostics() {
                               Anomali
                             </span>
                             <span className="text-zinc-200">
-                              {dec.anomalyCount}
+                              {dec!.anomalyCount}
                             </span>
                           </div>
                         </div>
 
-                        {dec.npcId ? (
+                        {dec!.npcId ? (
                           <>
                             <div className="text-zinc-400 font-mono text-[11px]">
                               Karakter Terkait:{" "}
                               <strong className="text-emerald-400">
-                                {dec.npcId}
+                                {dec!.npcId}
                               </strong>
                             </div>
                           </>
                         ) : null}
                         <p className="text-zinc-300 leading-relaxed">
-                          {dec.reasoning}
+                          {dec!.reasoning}
                         </p>
                       </>
                     ) : (
