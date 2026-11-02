@@ -658,7 +658,7 @@ export class WasmMathProgramV9BatchScorer {
     maxCandidates = 2048,
     dim = 768,
     jsUrl = '/wasm/burn_research.js',
-    wasmUrl = '/wasm/burn_research_bg.wasm'
+    wasmUrl = '/__l5e/assets-v1/015b2d4f-ac65-42d6-8b6e-db924473ce72/burn_research_bg.wasm'
   ): Promise<WasmMathProgramV9BatchScorer | null> {
     try {
       if (typeof fetch !== 'function') return null;
