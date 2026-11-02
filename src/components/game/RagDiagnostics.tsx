@@ -135,7 +135,7 @@ export function RagDiagnostics() {
                       </div>
                     </div>
 
-                    {loreEngine.lastDecision() ? (
+                    {dec ? (
                       <>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2 border-y border-zinc-800/60 font-mono tabular-nums">
                           <div>
