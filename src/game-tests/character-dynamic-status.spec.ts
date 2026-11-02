@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { GameStateService } from '../app/game-state.service';
+import { GameStateService } from '../game/game-state.service';
 
 vi.mock('@angular/core', () => {
   let val = 0;

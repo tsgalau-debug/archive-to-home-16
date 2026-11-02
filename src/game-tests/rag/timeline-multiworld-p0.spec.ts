@@ -1,14 +1,14 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { runInInjectionContext, Injector } from '@angular/core';
-import { GameStateService } from '../../app/game-state.service';
-import { TimelineDAGManager } from '../../app/rag/timeline-dag';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
-import { WorldMergeResolver } from '../../app/rag/world-merge-resolver';
-import { AgenticChunkOrchestrator } from '../../app/rag/agentic-chunk-orchestrator';
-import { HybridCSRMatrix, RetrievalPipeline } from '../../app/rag/hybrid-pipeline';
-import { VSARLPolicyKernel } from '../../app/rag/vsarl-policy-kernel';
-import { ContinuousHRR } from '../../app/rag/holographic-memory';
+import { GameStateService } from '../../game/game-state.service';
+import { TimelineDAGManager } from '../../game/rag/timeline-dag';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
+import { WorldMergeResolver } from '../../game/rag/world-merge-resolver';
+import { AgenticChunkOrchestrator } from '../../game/rag/agentic-chunk-orchestrator';
+import { HybridCSRMatrix, RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
+import { VSARLPolicyKernel } from '../../game/rag/vsarl-policy-kernel';
+import { ContinuousHRR } from '../../game/rag/holographic-memory';
 
 describe('AUD-01 (P0) Regression Suite: Timeline DAG, Multi-World State Branching & 3-Way Merge', () => {
   let injector: Injector;

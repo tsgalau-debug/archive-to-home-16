@@ -1,17 +1,17 @@
 import '@angular/compiler';
 import { describe, it, expect } from 'vitest';
 import { runInInjectionContext, Injector } from '@angular/core';
-import { encodeSemanticFallbackVector, rebuildPipelineFromIndexer } from '../../app/rag/pipeline-bridge';
-import { BaseIndexer } from '../../app/rag/base-indexer';
-import { RetrievalPipeline, HybridCSRMatrix } from '../../app/rag/hybrid-pipeline';
-import { VSARLPolicyKernel, NpcPersonalityFactory } from '../../app/rag/vsarl-policy-kernel';
-import { HolographicMemoryField } from '../../app/rag/holographic-memory';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
-import { AgenticChunkOrchestrator } from '../../app/rag/agentic-chunk-orchestrator';
-import { EngineService } from '../../app/engine.service';
-import { GameStateService } from '../../app/game-state.service';
-import { LoreEngineService } from '../../app/rag/lore-engine.service';
-import { ChronosEngineService } from '../../app/chronos-engine.service';
+import { encodeSemanticFallbackVector, rebuildPipelineFromIndexer } from '../../game/rag/pipeline-bridge';
+import { BaseIndexer } from '../../game/rag/base-indexer';
+import { RetrievalPipeline, HybridCSRMatrix } from '../../game/rag/hybrid-pipeline';
+import { VSARLPolicyKernel, NpcPersonalityFactory } from '../../game/rag/vsarl-policy-kernel';
+import { HolographicMemoryField } from '../../game/rag/holographic-memory';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
+import { AgenticChunkOrchestrator } from '../../game/rag/agentic-chunk-orchestrator';
+import { EngineService } from '../../game/engine.service';
+import { GameStateService } from '../../game/game-state.service';
+import { LoreEngineService } from '../../game/rag/lore-engine.service';
+import { ChronosEngineService } from '../../game/chronos-engine.service';
 
 function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   let dot = 0;
@@ -347,7 +347,7 @@ describe('P1 Regression Suite: AUD-02 (Semantic Fallback & CSR IDF) & AUD-03 (VS
     });
 
     it('uses zero-quota local semantic projection by default and trips circuit breaker when useRemoteApi=true', async () => {
-      const { _getEmbeddingProof, _resetWorkerEmbeddingCircuitBreaker } = await import('../../app/rag/worker-tokenizer-embedder');
+      const { _getEmbeddingProof, _resetWorkerEmbeddingCircuitBreaker } = await import('../../game/rag/worker-tokenizer-embedder');
       _resetWorkerEmbeddingCircuitBreaker();
 
       const originalSelf = (globalThis as any).self;
@@ -402,7 +402,7 @@ describe('P1 Regression Suite: AUD-02 (Semantic Fallback & CSR IDF) & AUD-03 (VS
 
   describe('REG-20261023-005 — Existing Feature Gap Hardening (ChunkStore, Choice Scoring, Zero-Choice Guard)', () => {
     it('initializes ChunkStore in Web Worker scope where globalThis.window is undefined and supports clearAll()', async () => {
-      const { ChunkStore } = await import('../../app/rag/chunk-store');
+      const { ChunkStore } = await import('../../game/rag/chunk-store');
       const originalWindow = (globalThis as any).window;
       try {
         // Simulate DedicatedWorkerGlobalScope: window is undefined, indexedDB is present

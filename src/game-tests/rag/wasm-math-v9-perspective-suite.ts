@@ -1,8 +1,8 @@
-import { ContinuousHRR } from '../../app/rag/holographic-memory';
+import { ContinuousHRR } from '../../game/rag/holographic-memory';
 import {
   WasmMathProgramV9BatchScorer,
   type BurnMathV9Runtime,
-} from '../../app/rag/wasm-math-v9-scorer';
+} from '../../game/rag/wasm-math-v9-scorer';
 import type { AgentVerificationSuiteSpec } from './perspective-verification-harness';
 
 export interface WasmBatchScorerAuditInput {

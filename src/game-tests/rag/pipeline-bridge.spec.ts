@@ -1,11 +1,11 @@
 import { describe, test, expect } from 'vitest';
-import { BaseIndexer, IndexedChunk, DocumentHeader } from '../../app/rag/base-indexer';
-import { HybridCSRMatrix, RetrievalPipeline } from '../../app/rag/hybrid-pipeline';
+import { BaseIndexer, IndexedChunk, DocumentHeader } from '../../game/rag/base-indexer';
+import { HybridCSRMatrix, RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
 import {
   buildCooccurCSR,
   buildCooccurCSRFromDocTerms,
   rebuildPipelineFromIndexer
-} from '../../app/rag/pipeline-bridge';
+} from '../../game/rag/pipeline-bridge';
 
 function makeChunk(id: string, docId: string, text: string): IndexedChunk {
   const words = text.toLowerCase().match(/\b\w+\b/g) || [];

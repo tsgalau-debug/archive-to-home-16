@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { SimplicialComplexTracker } from '../app/topology/simplicial-complex';
-import { NpcState } from '../app/game-state.types';
+import { SimplicialComplexTracker } from '../game/topology/simplicial-complex';
+import { NpcState } from '../game/game-state.types';
 
 describe('P2 Regression Suite — Simplicial Complex Homology & GF(2) Boundary Reduction (AUD-04)', () => {
   it('computes exact Betti-1 via GF(2) rank(∂_2) on K_4 ⊔ C_4 without over-subtracting redundant clique triangles', () => {

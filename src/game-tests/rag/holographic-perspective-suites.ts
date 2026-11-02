@@ -1,5 +1,5 @@
-import { HolographicMemoryField, ContinuousHRR } from '../../app/rag/holographic-memory';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
+import { HolographicMemoryField, ContinuousHRR } from '../../game/rag/holographic-memory';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
 import type { AgentVerificationSuiteSpec } from './perspective-verification-harness';
 
 // ============================================================================

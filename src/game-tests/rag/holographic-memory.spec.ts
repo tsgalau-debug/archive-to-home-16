@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { HolographicMemoryField, EpistemicRetrievalKernel, ContinuousHRR } from '../../app/rag/holographic-memory';
+import { HolographicMemoryField, EpistemicRetrievalKernel, ContinuousHRR } from '../../game/rag/holographic-memory';
 
 describe('HolographicMemoryField', () => {
   const DIM = 64;

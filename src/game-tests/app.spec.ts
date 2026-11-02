@@ -1,11 +1,11 @@
 import '@angular/compiler';
 import { describe, it, expect } from 'vitest';
 import { runInInjectionContext, Injector } from '@angular/core';
-import { GameStateService } from '../app/game-state.service';
-import { App } from '../app/app';
-import { CharacterComponent } from '../app/character.component';
-import { CharacterStatsComponent } from '../app/character/character-stats.component';
-import { NpcMapComponent } from '../app/npc-map.component';
+import { GameStateService } from '../game/game-state.service';
+import { App } from '../game/app';
+import { CharacterComponent } from '../game/character.component';
+import { CharacterStatsComponent } from '../game/character/character-stats.component';
+import { NpcMapComponent } from '../game/npc-map.component';
 
 // Mock the API key before any imports that depend on it
 (globalThis as any).GEMINI_API_KEY = 'test_key';

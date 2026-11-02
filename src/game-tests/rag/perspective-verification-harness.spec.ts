@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import type { BurnMathV9Runtime } from '../../app/rag/wasm-math-v9-scorer';
+import type { BurnMathV9Runtime } from '../../game/rag/wasm-math-v9-scorer';
 // @ts-ignore
 import { loadWasm } from '../../../math compesor/helper/lib/engine.mjs';
 import {

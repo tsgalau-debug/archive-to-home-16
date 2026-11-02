@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { InvertedIndex, FieldIndex, BaseIndexer, IndexedChunk, DocumentHeader, BaseQuery } from '../../app/rag/base-indexer';
+import { InvertedIndex, FieldIndex, BaseIndexer, IndexedChunk, DocumentHeader, BaseQuery } from '../../game/rag/base-indexer';
 
 // === FIXTURES ===
 function makeChunk(id: string, docId: string, text: string, tokenCount?: number): IndexedChunk {

@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, vi, beforeAll, afterAll } from 'vitest';
-import { ChunkStore } from '../../app/rag/chunk-store';
-import { IndexedChunk } from '../../app/rag/base-indexer';
+import { ChunkStore } from '../../game/rag/chunk-store';
+import { IndexedChunk } from '../../game/rag/base-indexer';
 import "fake-indexeddb/auto";
 
 beforeAll(() => {

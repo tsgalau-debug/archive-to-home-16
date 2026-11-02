@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ChronosEngineService } from '../app/chronos-engine.service';
-import { GameStateService } from '../app/game-state.service';
+import { ChronosEngineService } from '../game/chronos-engine.service';
+import { GameStateService } from '../game/game-state.service';
 
 vi.mock('@angular/core', () => ({
   Injectable: () => (target: unknown) => target,

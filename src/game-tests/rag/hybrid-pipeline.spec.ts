@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { RetrievalPipeline, HybridCSRMatrix, topkInsert, topkReset } from '../../app/rag/hybrid-pipeline';
+import { RetrievalPipeline, HybridCSRMatrix, topkInsert, topkReset } from '../../game/rag/hybrid-pipeline';
 
 describe('topkInsert', () => {
   test('maintains sorted order', () => {

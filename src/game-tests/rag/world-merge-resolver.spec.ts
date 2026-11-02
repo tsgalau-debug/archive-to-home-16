@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { WorldMergeResolver } from '../../app/rag/world-merge-resolver';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
+import { WorldMergeResolver } from '../../game/rag/world-merge-resolver';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
 
 describe('WorldMergeResolver', () => {
     let resolver: WorldMergeResolver;

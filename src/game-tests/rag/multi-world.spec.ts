@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
 
 describe('MultiWorldHologram', () => {
   const DIM = 32;

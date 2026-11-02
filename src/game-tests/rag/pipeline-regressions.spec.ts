@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RetrievalPipeline } from '../../app/rag/hybrid-pipeline';
-import { rebuildPipelineFromIndexer } from '../../app/rag/pipeline-bridge';
-import { BaseIndexer, DocumentHeader, IndexedChunk } from '../../app/rag/base-indexer';
-import { AgenticChunkOrchestrator, RetrievalStrategy, OrchestratorOutcome } from '../../app/rag/agentic-chunk-orchestrator';
-import { HolographicMemoryField } from '../../app/rag/holographic-memory';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
-import { VSARLPolicyKernel } from '../../app/rag/vsarl-policy-kernel';
+import { RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
+import { rebuildPipelineFromIndexer } from '../../game/rag/pipeline-bridge';
+import { BaseIndexer, DocumentHeader, IndexedChunk } from '../../game/rag/base-indexer';
+import { AgenticChunkOrchestrator, RetrievalStrategy, OrchestratorOutcome } from '../../game/rag/agentic-chunk-orchestrator';
+import { HolographicMemoryField } from '../../game/rag/holographic-memory';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
+import { VSARLPolicyKernel } from '../../game/rag/vsarl-policy-kernel';
 
 function makeChunk(id: string, docId: string, text: string): IndexedChunk {
   const words = text.toLowerCase().match(/\b\w+\b/g) || [];

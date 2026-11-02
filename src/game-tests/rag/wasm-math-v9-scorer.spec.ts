@@ -1,18 +1,18 @@
 /* eslint-disable */
 import { describe, test, expect } from 'vitest';
-import { RetrievalPipeline, HybridCSRMatrix } from '../../app/rag/hybrid-pipeline';
+import { RetrievalPipeline, HybridCSRMatrix } from '../../game/rag/hybrid-pipeline';
 import {
   WasmMathProgramV9BatchScorer,
   BurnMathV9Runtime,
-} from '../../app/rag/wasm-math-v9-scorer';
-import { encodeSemanticFallbackVector } from '../../app/rag/pipeline-bridge';
-import { HolographicMemoryField } from '../../app/rag/holographic-memory';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
-import { VSARLPolicyKernel } from '../../app/rag/vsarl-policy-kernel';
+} from '../../game/rag/wasm-math-v9-scorer';
+import { encodeSemanticFallbackVector } from '../../game/rag/pipeline-bridge';
+import { HolographicMemoryField } from '../../game/rag/holographic-memory';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
+import { VSARLPolicyKernel } from '../../game/rag/vsarl-policy-kernel';
 import {
   AgenticChunkOrchestrator,
   RetrievalStrategy,
-} from '../../app/rag/agentic-chunk-orchestrator';
+} from '../../game/rag/agentic-chunk-orchestrator';
 // @ts-ignore
 import { loadWasm } from '../../../math compesor/helper/lib/engine.mjs';
 

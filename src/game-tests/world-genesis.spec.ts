@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { generateWorldGenesis } from '../app/world-genesis';
-import type { CreateStoryPayload } from '../app/game-state.types';
+import { generateWorldGenesis } from '../game/world-genesis';
+import type { CreateStoryPayload } from '../game/game-state.types';
 
 describe('World Genesis Reference Machine', () => {
   it('should initialize Feudal Yamato world package accurately', () => {
@@ -146,7 +146,7 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('should differentiate initial character stats based on characterArchetype and mcTitle', async () => {
-    const { resolveInitialCharacterStats } = await import('../app/world-genesis');
+    const { resolveInitialCharacterStats } = await import('../game/world-genesis');
 
     const warriorStats = resolveInitialCharacterStats('warrior', 'Pendekar Pedang');
     const diplomatStats = resolveInitialCharacterStats('diplomat', 'Utusan Bangsawan');
@@ -162,7 +162,7 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('should keep SYSTEM_RULES story-agnostic and scope rules dynamically via buildScopedSystemRules', async () => {
-    const { SYSTEM_RULES, buildScopedSystemRules } = await import('../app/system-rules');
+    const { SYSTEM_RULES, buildScopedSystemRules } = await import('../game/system-rules');
 
     const rawSystemJson = JSON.stringify(SYSTEM_RULES);
     expect(rawSystemJson).not.toContain('Kuro');
@@ -213,8 +213,8 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('should preserve generated NPCs on turn 0 session hydration and restore genesis on resetCurrentStory', async () => {
-    const { GameStateService } = await import('../app/game-state.service');
-    const { parseCurrencyFromInventory } = await import('../app/item-system');
+    const { GameStateService } = await import('../game/game-state.service');
+    const { parseCurrencyFromInventory } = await import('../game/item-system');
 
     const service = new GameStateService();
     const storiesMap = new Map<string, any>();
@@ -275,7 +275,7 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('REG-20261023-009: should extract custom NPCs from prologuePrompt and synthesize domestic/slice-of-life world without militant boilerplate', async () => {
-    const { inferCustomWorldDomain, resolveContextualStartingInventory } = await import('../app/world-genesis');
+    const { inferCustomWorldDomain, resolveContextualStartingInventory } = await import('../game/world-genesis');
 
     const payload: CreateStoryPayload = {
       title: 'Senja Tenang di Kediaman Takeshi',
@@ -330,7 +330,7 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('REG-20261023-010: should assign resident/companion schedule archetypes, preserve rich NPC profile fields across AI turns, and support upsertCustomNpc', async () => {
-    const { GameStateService } = await import('../app/game-state.service');
+    const { GameStateService } = await import('../game/game-state.service');
 
     const service = new GameStateService();
     (service as any).db = {
@@ -420,9 +420,9 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('REG-20261023-011: should persist custom MC characterization, custom starting inventory, and structured initialNpcs across creation, system prompt scoping, profile editing, and story reset', async () => {
-    const { GameStateService } = await import('../app/game-state.service');
-    const { parseCurrencyFromInventory } = await import('../app/item-system');
-    const { buildScopedSystemRules } = await import('../app/system-rules');
+    const { GameStateService } = await import('../game/game-state.service');
+    const { parseCurrencyFromInventory } = await import('../game/item-system');
+    const { buildScopedSystemRules } = await import('../game/system-rules');
 
     const service = new GameStateService();
     const storiesMap = new Map<string, any>();
@@ -526,8 +526,8 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('REG-20261023-012: should support interactive knowledge graph bind, inline edit, canon reweight, entity unbind, and scoped prompt knowledge pruning', async () => {
-    const { GameStateService } = await import('../app/game-state.service');
-    const { buildScopedKnowledgeGraphForPrompt } = await import('../app/game-state/mc-progression-reducer');
+    const { GameStateService } = await import('../game/game-state.service');
+    const { buildScopedKnowledgeGraphForPrompt } = await import('../game/game-state/mc-progression-reducer');
 
     const service = new GameStateService();
     (service as any).db = {
@@ -618,8 +618,8 @@ describe('World Genesis Reference Machine', () => {
   });
 
   it('should preserve gemini-3.5-flash-lite in VALID_AI_MODELS and as default high-RPD model (REG-20261026-014)', async () => {
-    const { GameStateService, VALID_AI_MODELS } = await import('../app/game-state.service');
-    const { hydrateSessionStatePayload } = await import('../app/game-state/session-storage-coordinator');
+    const { GameStateService, VALID_AI_MODELS } = await import('../game/game-state.service');
+    const { hydrateSessionStatePayload } = await import('../game/game-state/session-storage-coordinator');
 
     expect(VALID_AI_MODELS.has('gemini-3.5-flash-lite')).toBe(true);
     expect(VALID_AI_MODELS.has('gemini-3.1-flash-lite')).toBe(true);

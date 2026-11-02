@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { VSARLPolicyKernel, NpcPersonalityFactory, NpcPersonalityProfile } from '../../app/rag/vsarl-policy-kernel';
+import { VSARLPolicyKernel, NpcPersonalityFactory, NpcPersonalityProfile } from '../../game/rag/vsarl-policy-kernel';
 
 describe('VSARLPolicyKernel', () => {
   let kernel: VSARLPolicyKernel;

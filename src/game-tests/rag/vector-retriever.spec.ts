@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { HybridVectorRetriever } from '../../app/rag/vector-retriever';
+import { HybridVectorRetriever } from '../../game/rag/vector-retriever';
 
 describe('VectorRetriever (SimHash & LSH)', () => {
     const dim = 768;

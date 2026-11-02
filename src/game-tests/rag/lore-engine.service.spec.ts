@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
-import { LoreEngineService } from '../../app/rag/lore-engine.service';
+import { LoreEngineService } from '../../game/rag/lore-engine.service';
 
 vi.mock('@angular/core', () => ({
   Injectable: () => (target: any) => target,
@@ -8,7 +8,7 @@ vi.mock('@angular/core', () => ({
   inject: (token: any) => new token(),
 }));
 
-vi.mock('../../app/game-state.service', () => ({
+vi.mock('../../game/game-state.service', () => ({
   GameStateService: class {
     knowledgeGraph = {};
     mcState = { trust: {}, inventory: [] };
@@ -19,7 +19,7 @@ vi.mock('../../app/game-state.service', () => ({
   },
 }));
 
-vi.mock('../../app/system-rules', () => ({
+vi.mock('../../game/system-rules', () => ({
   SYSTEM_RULES: { lorebook_database: { test_lore: 'Test lore content' } },
 }));
 

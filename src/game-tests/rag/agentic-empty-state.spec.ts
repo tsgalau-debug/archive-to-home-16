@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AgenticChunkOrchestrator } from '../../app/rag/agentic-chunk-orchestrator';
-import { RetrievalPipeline } from '../../app/rag/hybrid-pipeline';
-import { HolographicMemoryField } from '../../app/rag/holographic-memory';
-import { MultiWorldHologram } from '../../app/rag/multi-world';
-import { VSARLPolicyKernel } from '../../app/rag/vsarl-policy-kernel';
+import { AgenticChunkOrchestrator } from '../../game/rag/agentic-chunk-orchestrator';
+import { RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
+import { HolographicMemoryField } from '../../game/rag/holographic-memory';
+import { MultiWorldHologram } from '../../game/rag/multi-world';
+import { VSARLPolicyKernel } from '../../game/rag/vsarl-policy-kernel';
 
 describe('AgenticChunkOrchestrator Empty State Boundary Analysis', () => {
   let pipeline: any;
