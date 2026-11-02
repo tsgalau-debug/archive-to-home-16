@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { Injectable, inject, ApplicationRef, signal, computed } from '@angular/core';
+import { inject, ApplicationRef, signal, computed } from './ng';
 
 import { TopologicalSyncSystem } from './topology/topological-sync';
 import { HomologyAnalysisResult, SimplicialComplexTracker } from './topology/simplicial-complex';
@@ -68,9 +68,6 @@ import type {
   TimelineBranchSnapshot
 } from './game-state.types';
 
-@Injectable({
-  providedIn: 'root'
-})
 export class GameStateService {
   private resetHooks: Array<() => Promise<void> | void> = [];
   private storySwitchHooks: Array<(storyId: string) => Promise<void> | void> = [];

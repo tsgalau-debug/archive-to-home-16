@@ -1,14 +1,11 @@
 /* eslint-disable */
-import {Injectable, signal, inject} from '@angular/core';
+import { signal, inject} from './ng';
 import {GameStateService, ChronicleEntry} from './game-state.service';
 import {SYSTEM_RULES, buildScopedSystemRules} from './system-rules';
 import {LoreEngineService} from './rag/lore-engine.service';
 import {ChronosEngineService} from './chronos-engine.service';
 import {buildScopedKnowledgeGraphForPrompt} from './game-state/mc-progression-reducer';
 
-@Injectable({
-  providedIn: 'root',
-})
 export class EngineService {
   isProcessing = signal(false);
   gameState = inject(GameStateService);

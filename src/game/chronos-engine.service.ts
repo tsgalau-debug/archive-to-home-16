@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { Injectable, inject } from '@angular/core';
+import { inject } from './ng';
 import { GameStateService } from './game-state.service';
 import type { NpcDailySchedule, NpcScheduleSlot, NpcState } from './game-state.types';
 import {
@@ -9,9 +9,6 @@ import {
   sanitizeNpcScheduleAndState
 } from './world-genesis';
 
-@Injectable({
-  providedIn: 'root'
-})
 export class ChronosEngineService {
   gameState = inject(GameStateService);
   private lastHour: number | null = null;
