@@ -1,24 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ClientOnly } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+// The engine (IndexedDB, Web Worker, WASM) is browser-only, so load it after hydration.
+const GameApp = lazy(() => import("@/components/game/GameApp"));
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Guardian Engine — Agentic RAG Lore Sandbox" },
+      {
+        name: "description",
+        content: "Interactive AI story simulation with agentic RAG memory, NPC worlds, timelines and topological state sync.",
+      },
+      { property: "og:title", content: "Guardian Engine — Agentic RAG Lore Sandbox" },
+      {
+        property: "og:description",
+        content: "Interactive AI story simulation with agentic RAG memory, NPC worlds, timelines and topological state sync.",
+      },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+function Loading() {
+  return (
+    <div className="flex h-screen items-center justify-center bg-zinc-950 text-zinc-400 text-xs font-mono">
+      Memuat Guardian Engine…
+    </div>
+  );
+}
+
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <ClientOnly fallback={<Loading />}>
+      <Suspense fallback={<Loading />}>
+        <GameApp />
+      </Suspense>
+    </ClientOnly>
   );
 }

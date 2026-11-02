@@ -1,0 +1,478 @@
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Icon } from "./Icon";
+
+import { useChronos, useEngine, useGameState } from "@/game/react";
+export function Story() {
+  const gameState = useGameState();
+  const engine = useEngine();
+  const chronos = useChronos();
+  const [customAction, setCustomAction] = useState("");
+  const [showQuestDrawer, setShowQuestDrawer] = useState(false);
+  const [showCombatDrawer, setShowCombatDrawer] = useState(true);
+  const scrollContainer = useRef<HTMLDivElement>(null);
+  const previous = useRef({ length: 0, processing: false });
+  const processing = engine.isProcessing();
+  const length = gameState.chronicle.length;
+  useEffect(() => {
+    if (gameState.pendingStoryAction) {
+      const action = gameState.pendingStoryAction;
+      gameState.pendingStoryAction = undefined;
+      setCustomAction(action);
+    }
+  }, [gameState]);
+  useEffect(() => {
+    if (
+      previous.current.length !== length ||
+      previous.current.processing !== processing
+    ) {
+      previous.current = { length, processing };
+      const node = scrollContainer.current;
+      if (node) node.scrollTop = node.scrollHeight;
+    }
+  });
+  const latestChoices = gameState.chronicle[length - 1]?.choices ?? [];
+  const getQuestKeys = () => Object.keys(gameState.quests || {});
+  const getActiveQuestCount = () =>
+    Object.values(gameState.quests || {}).filter((q) => q.status === "active")
+      .length;
+  const toggleQuestDrawer = () => setShowQuestDrawer((v) => !v);
+  const toggleCombatDrawer = () => setShowCombatDrawer((v) => !v);
+  function isMc(name: string) {
+    if (!name) return false;
+    const lower = name.toLowerCase();
+    const mcName = (gameState.mcState.name || "").toLowerCase();
+    return (
+      (mcName.length > 0 && lower.includes(mcName)) ||
+      lower.includes("player") ||
+      lower === "aku" ||
+      lower === "mc"
+    );
+  }
+  const advanceManualTime = (minutes: number) => chronos.advanceTime(minutes);
+  gameState.stateVersion();
+  const sky = chronos.getSkyAtmosphere(gameState.mcState.time);
+  const makeChoice = (text: string) => {
+    void engine.processTurn(text);
+  };
+  function submitCustomAction() {
+    if (customAction.trim()) {
+      void engine.processTurn(customAction.trim());
+      setCustomAction("");
+    }
+  }
+  const startSimulation = () => {
+    void engine.processTurn(gameState.getInitialStoryPrompt());
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-zinc-950 text-zinc-200 font-sans relative">
+      <div className="h-8 border-b border-zinc-800/80 px-4 sm:px-6 flex items-center justify-between bg-zinc-950/95 shrink-0 z-10 text-xs">
+        <div className="flex items-center gap-3 min-w-0 truncate">
+          {getQuestKeys().length > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleQuestDrawer()}
+                className="flex items-center gap-1.5 text-zinc-300 hover:text-emerald-400 transition-colors font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0"
+              >
+                <Icon
+                  className="text-[14px] w-[14px] h-[14px] text-amber-400"
+                  name="flag"
+                />
+                <span>Misi ({getActiveQuestCount()})</span>
+                <Icon
+                  className="text-[13px] w-[13px] h-[13px] text-zinc-500"
+                  name={showQuestDrawer ? "expand_less" : "expand_more"}
+                />
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-[11px] font-mono text-zinc-500">
+                Kronik Aktif
+              </span>
+            </>
+          )}
+
+          <div className="flex md:hidden items-center gap-1.5 text-[11px] text-zinc-400 font-mono tabular-nums truncate">
+            <span className="text-zinc-700" aria-hidden="true">
+              ·
+            </span>
+            <span>H{gameState.mcState.day || 1}</span>
+            <span className="text-zinc-700" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-emerald-400">
+              {gameState.mcState.time || "08:00"}
+            </span>
+            <span className="text-zinc-700" aria-hidden="true">
+              ·
+            </span>
+            <span className="truncate">
+              {gameState.mcState.locationName || gameState.mcState.location}
+            </span>
+          </div>
+
+          {gameState.combat.inCombat ? (
+            <>
+              <span className="text-zinc-700" aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleCombatDrawer()}
+                className="flex items-center gap-1 text-red-400 hover:text-red-300 font-mono text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0"
+              >
+                <Icon className="text-[14px] w-[14px] h-[14px]" name="gavel" />
+                <span>Tempur ({gameState.combat.enemies.length})</span>
+              </button>
+            </>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums shrink-0">
+          <button
+            onClick={() => advanceManualTime(60)}
+            disabled={engine.isProcessing()}
+            className="text-zinc-400 hover:text-zinc-100 disabled:opacity-40 transition-colors flex items-center gap-1 whitespace-nowrap"
+            title="Lewatkan waktu 1 jam untuk memicu jadwal dunia dan perubahan langit"
+          >
+            <Icon className="text-[13px] w-[13px] h-[13px]" name="schedule" />
+            <span>+1j</span>
+          </button>
+          <span className="text-zinc-800" aria-hidden="true">
+            /
+          </span>
+          <div
+            className="flex items-center gap-1.5 whitespace-nowrap select-none"
+            title={
+              "Suasana Langit (" +
+              (gameState.mcState.time || "08:00") +
+              "): " +
+              sky.description
+            }
+          >
+            <Icon
+              className={sky.colorClass + " text-[13px] w-[13px] h-[13px]"}
+              name={sky.icon}
+            />
+            <span className={sky.colorClass}>{sky.label}</span>
+          </div>
+        </div>
+      </div>
+
+      {showQuestDrawer && getQuestKeys().length > 0 ? (
+        <>
+          <div className="border-b border-zinc-800/80 bg-zinc-950/98 px-4 sm:px-6 py-2.5 shrink-0 z-10">
+            <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
+              {getQuestKeys().map((key, index) => {
+                const q = gameState.quests[key];
+                return (
+                  <Fragment key={key}>
+                    <div className="py-1.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-zinc-200">
+                            {q.title}
+                          </span>
+                          <span className="text-zinc-600" aria-hidden="true">
+                            ·
+                          </span>
+                          <span
+                            className={[
+                              "font-mono text-[10px] uppercase tracking-wider",
+                              q.status === "active" ? "text-amber-400" : "",
+                              q.status === "completed"
+                                ? "text-emerald-400"
+                                : "",
+                              q.status === "failed" ? "text-red-400" : "",
+                            ].join(" ")}
+                          >
+                            {q.status}
+                          </span>
+                        </div>
+                        <p className="text-zinc-400 text-[11px] mt-0.5">
+                          {q.description}
+                        </p>
+                      </div>
+                      {q.objectives && q.objectives.length > 0 ? (
+                        <>
+                          <div className="text-[11px] text-zinc-400 font-mono shrink-0 sm:text-right">
+                            {q.objectives.map((obj, index) => {
+                              const last = index === q.objectives.length - 1;
+                              return (
+                                <Fragment key={obj}>
+                                  <span>{obj}</span>
+                                  {!last ? (
+                                    <>
+                                      <span className="text-zinc-700"> · </span>
+                                    </>
+                                  ) : null}
+                                </Fragment>
+                              );
+                            })}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  </Fragment>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {gameState.combat.inCombat && showCombatDrawer ? (
+        <>
+          <div className="border-b border-red-900/50 bg-red-950/15 px-4 sm:px-6 py-2 shrink-0 z-10">
+            <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-red-400 font-mono uppercase tracking-wider text-[11px]">
+                <Icon
+                  className="text-[15px] w-[15px] h-[15px]"
+                  name="warning"
+                />
+                <span>Situasi Tempur</span>
+                <span className="text-zinc-600" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-zinc-300">
+                  Posisi: {gameState.combat.advantage}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono tabular-nums">
+                {gameState.combat.enemies.map((enemy, index) => {
+                  return (
+                    <Fragment key={enemy.name}>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-zinc-200 font-sans font-medium">
+                          {enemy.name}
+                        </span>
+                        <span className="text-zinc-600" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-red-400">{enemy.hp}</span>
+                        <span className="text-zinc-600" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-zinc-400">{enemy.status}</span>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      <div
+        ref={scrollContainer}
+        className="flex-1 overflow-y-auto px-4 sm:px-8 py-4"
+      >
+        <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
+          {gameState.chronicle.map((entry, turnIdx) => {
+            return (
+              <Fragment key={turnIdx}>
+                <article className="py-4 first:pt-0 space-y-3.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-zinc-500 tabular-nums">
+                    <span>Giliran {String(turnIdx + 1).padStart(2, "0")}</span>
+                    {entry.mc_state?.locationName || entry.mc_state?.time ? (
+                      <>
+                        <span>
+                          {entry.mc_state?.locationName ||
+                            entry.mc_state?.location}
+                          {entry.mc_state?.time ? (
+                            <> · {entry.mc_state?.time} </>
+                          ) : null}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+
+                  {entry.narrative_blocks &&
+                  entry.narrative_blocks.length > 0 ? (
+                    <>
+                      <div className="space-y-3.5">
+                        {entry.narrative_blocks.map((block, index) => {
+                          return (
+                            <Fragment key={index}>
+                              <div className="space-y-1.5">
+                                {block.name || block.action ? (
+                                  <>
+                                    <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                                      {block.name ? (
+                                        <>
+                                          <span
+                                            className={[
+                                              "font-mono font-bold uppercase tracking-wider text-[11px]",
+                                              isMc(block.name)
+                                                ? "text-emerald-400"
+                                                : "",
+                                              !isMc(block.name)
+                                                ? "text-amber-400"
+                                                : "",
+                                            ].join(" ")}
+                                          >
+                                            {block.name}
+                                          </span>
+                                        </>
+                                      ) : null}
+                                      {block.action ? (
+                                        <>
+                                          <span
+                                            className="text-zinc-600"
+                                            aria-hidden="true"
+                                          >
+                                            ·
+                                          </span>
+                                          <span className="text-zinc-400 italic text-xs">
+                                            {block.action}
+                                          </span>
+                                        </>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                ) : null}
+
+                                {block.narration ? (
+                                  <>
+                                    <div className="text-zinc-200 leading-relaxed whitespace-pre-wrap font-serif text-[13.5px] sm:text-sm">
+                                      {block.narration}
+                                    </div>
+                                  </>
+                                ) : null}
+
+                                {block.dialogue && block.dialogue !== "..." ? (
+                                  <>
+                                    <blockquote className="pl-3 border-l border-emerald-500/60 text-emerald-100/90 italic font-serif text-[13.5px] sm:text-sm leading-relaxed">
+                                      "{block.dialogue}"
+                                    </blockquote>
+                                  </>
+                                ) : null}
+                              </div>
+                            </Fragment>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-zinc-200 leading-relaxed whitespace-pre-wrap font-serif text-[13.5px] sm:text-sm">
+                        {entry.narrative}
+                      </div>
+                    </>
+                  )}
+                </article>
+              </Fragment>
+            );
+          })}
+
+          {engine.isProcessing() ? (
+            <>
+              <div className="py-4 flex items-center gap-2 text-zinc-400 font-mono text-xs">
+                <Icon
+                  className="animate-spin text-emerald-500 text-[15px] w-[15px] h-[15px]"
+                  name="autorenew"
+                />
+                <span>Merangkai kelanjutan kronik...</span>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="border-t border-zinc-800/80 bg-zinc-950 px-4 sm:px-8 py-2.5 shrink-0">
+        {gameState.chronicle.length === 0 && !engine.isProcessing() ? (
+          <>
+            <div className="max-w-5xl w-full mx-auto py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+                  <span className="text-zinc-200 font-sans font-semibold">
+                    {gameState.activeStory()?.title || "Kisah Petualangan"}
+                  </span>
+                  <span className="text-zinc-700" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>
+                    {gameState.activeStory()?.worldSetting || "Dunia Terbuka"}
+                  </span>
+                </div>
+                <p className="text-zinc-400 text-xs font-serif italic mt-0.5 line-clamp-2">
+                  "{gameState.getInitialStoryPrompt()}"
+                </p>
+              </div>
+              <button
+                id="btn-start-adventure"
+                onClick={() => startSimulation()}
+                className="px-3.5 py-1.5 border border-emerald-500/60 hover:bg-emerald-500/10 text-emerald-300 font-mono text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Icon
+                  className="text-[14px] w-[14px] h-[14px]"
+                  name="play_arrow"
+                />
+                <span>Mulai Kronik</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {" "}
+            {latestChoices.length > 0 && !engine.isProcessing() ? (
+              <>
+                <div className="max-w-5xl w-full mx-auto space-y-2">
+                  <div className="divide-y divide-zinc-800/60 border-b border-zinc-800/60">
+                    {latestChoices.map((choice, idx) => {
+                      return (
+                        <Fragment key={choice.id}>
+                          <button
+                            onClick={() => makeChoice(choice.text)}
+                            className="w-full text-left py-1.5 px-1 hover:bg-zinc-900/50 transition-colors flex items-baseline gap-2.5 group text-xs"
+                          >
+                            <span className="font-mono text-[11px] text-emerald-500/80 group-hover:text-emerald-400 tabular-nums shrink-0">
+                              0{idx + 1}
+                            </span>
+                            <span className="text-zinc-300 group-hover:text-zinc-100 leading-snug">
+                              {choice.text}
+                            </span>
+                          </button>
+                        </Fragment>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 pt-0.5">
+                    <span className="font-mono text-[11px] text-zinc-500 shrink-0">
+                      &gt;
+                    </span>
+                    <input
+                      value={customAction}
+                      onChange={(event) => setCustomAction(event.target.value)}
+                      onKeyUp={(event) => {
+                        if (event.key === "Enter") submitCustomAction();
+                      }}
+                      placeholder="Ketik tindakan atau dialog kustom..."
+                      className="flex-1 bg-transparent border-b border-zinc-800/80 py-1 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500 transition-colors"
+                    />
+                    <button
+                      onClick={() => submitCustomAction()}
+                      disabled={!customAction.trim()}
+                      aria-label="Kirim Tindakan"
+                      className="text-zinc-400 hover:text-emerald-400 disabled:opacity-30 transition-colors py-1 px-2 text-xs font-mono uppercase tracking-wider flex items-center gap-1 shrink-0"
+                    >
+                      <span>Kirim</span>
+                      <Icon
+                        className="text-[13px] w-[13px] h-[13px]"
+                        name="east"
+                      />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : null}{" "}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
