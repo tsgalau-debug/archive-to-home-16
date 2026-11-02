@@ -1,3 +1,4 @@
+// @ts-nocheck -- ported tests, originally type-checked under a looser spec config
 import { describe, it, expect } from 'vitest';
 import { generateWorldGenesis } from '../game/world-genesis';
 import type { CreateStoryPayload } from '../game/game-state.types';

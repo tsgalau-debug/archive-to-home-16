@@ -1403,7 +1403,7 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
                       </label>
                       <textarea
                         id="input-prologue"
-                        rows="3"
+                        rows={3}
                         value={createForm.value.prologuePrompt}
                         onChange={(event) =>
                           createForm.patchValue({

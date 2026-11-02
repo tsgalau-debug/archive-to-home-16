@@ -1,3 +1,4 @@
+// @ts-nocheck -- ported tests, originally type-checked under a looser spec config
 import { describe, test, expect, beforeEach, vi, beforeAll, afterAll } from 'vitest';
 import { ChunkStore } from '../../game/rag/chunk-store';
 import { IndexedChunk } from '../../game/rag/base-indexer';

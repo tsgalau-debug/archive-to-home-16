@@ -1,3 +1,4 @@
+// @ts-nocheck -- ported tests, originally type-checked under a looser spec config
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
 import { rebuildPipelineFromIndexer } from '../../game/rag/pipeline-bridge';

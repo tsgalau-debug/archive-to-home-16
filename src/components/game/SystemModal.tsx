@@ -282,7 +282,7 @@ export function SystemModal({
             onClick={(event) => {
               closeModal();
             }}
-            tabIndex="-1"
+            tabIndex={-1}
             className={[
               "fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4",
             ]
@@ -1767,7 +1767,7 @@ export function SystemModal({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      Modul {activeModal.replace(/^./, (c) => c.toUpperCase())}{" "}
+                      Modul {String(activeModal).replace(/^./, (c: string) => c.toUpperCase())}{" "}
                       sedang dalam tahap pengembangan (v1.2).
                       <br />
                       Guardian Engine difokuskan pada simulasi state saat ini.

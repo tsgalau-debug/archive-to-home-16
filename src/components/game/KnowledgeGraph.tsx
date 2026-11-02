@@ -653,7 +653,7 @@ export function KnowledgeGraph() {
                   Isi Fakta / Aturan Dunia / Ingatan Persisten
                 </label>
                 <textarea
-                  rows="3"
+                  rows={3}
                   value={loreForm.controls.fact.value} onChange={(event) => loreForm.controls.fact.setValue(event.target.value)}
                   placeholder="Tulis fakta kanon atau memori yang wajib diingat AI di setiap giliran..."
                   

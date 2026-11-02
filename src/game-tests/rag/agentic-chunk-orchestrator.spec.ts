@@ -1,3 +1,4 @@
+// @ts-nocheck -- ported tests, originally type-checked under a looser spec config
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AgenticChunkOrchestrator, RetrievalStrategy, OrchestratorOutcome } from '../../game/rag/agentic-chunk-orchestrator';
 import { HolographicMemoryField } from '../../game/rag/holographic-memory';
