@@ -653,7 +653,7 @@ export function NpcMap(_props: NpcMapProps) {
                         <div  className={['text-[10px] font-mono text-zinc-500'].join(" ")}>Tokoh Kunci: {fac.leader}</div>
                       </> : null}
                     </div>
-                  </Fragment>; })} {getQuests().length === 0 ? <>
+                  </Fragment>; })} {getFactions().length === 0 ? <>
                     <div  className={['py-4 text-xs text-zinc-500'].join(" ")}>
                       Belum ada faksi yang terdaftar di dunia ini.
                     </div>
