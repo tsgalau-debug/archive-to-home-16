@@ -15,13 +15,12 @@ const MODEL_MAP: Record<string, string> = {
   "gemini-3.1-flash-lite": "google/gemini-3.1-flash-lite",
   "gemini-3.8-flash": "google/gemini-3.8-flash",
   "gemini-3.1-pro-preview": "google/gemini-3.1-pro-preview",
-  "gemini-flash-latest": "google/gemini-3.5-flash",
+  "gemini-flash-latest": "google/gemini-3.8-flash",
 };
 type GatewayModel =
   | "google/gemini-3.1-flash-lite"
   | "google/gemini-3.8-flash"
-  | "google/gemini-3.1-pro-preview"
-  | "google/gemini-3.5-flash";
+  | "google/gemini-3.1-pro-preview";
 
 const cooldownUntil = new Map<string, number>();
 
@@ -37,7 +36,7 @@ export const Route = createFileRoute("/api/turn")({
         const { generateChatCompletion } = await import("@lovable.dev/ai-gateway");
 
         const requested = MODEL_MAP[model ?? ""] ?? "google/gemini-3.1-flash-lite";
-        const all = [requested, "google/gemini-3.1-flash-lite", "google/gemini-3.8-flash", "google/gemini-3.5-flash"].filter(
+        const all = [requested, "google/gemini-3.1-flash-lite", "google/gemini-3.8-flash"].filter(
           (m, i, a) => a.indexOf(m) === i,
         ) as GatewayModel[];
         const now = Date.now();
