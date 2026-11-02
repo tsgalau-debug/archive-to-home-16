@@ -1,0 +1,10 @@
+[
+ {"capability":"UI (Angular components)","source":"src/app/*.component.ts","outcome":"ported to React in src/components/game","status":"verified","next_action":null},
+ {"capability":"Game engine logic, RAG, topology","source":"src/app/**","outcome":"copied to src/game with signal/DI shim","status":"verified","next_action":null},
+ {"capability":"AI turns /api/turn","source":"Express + Gemini","outcome":"server route via Lovable AI (Gemini models), deterministic fallback kept","status":"verified","next_action":null},
+ {"capability":"Embeddings /api/embed","source":"Gemini embedding","outcome":"server route via Lovable AI google/gemini-embedding-2, local vector fallback kept","status":"implemented","next_action":null},
+ {"capability":"Local save data (IndexedDB/Dexie)","source":"browser","outcome":"kept in-browser, unchanged","status":"verified","next_action":null},
+ {"capability":"Burn WASM scorer","source":"math compesor/","outcome":"JS in public/wasm, wasm on asset CDN","status":"implemented","next_action":null},
+ {"capability":"Auth/users/server database","source":"none","outcome":"not present in source","status":"n/a","next_action":null},
+ {"capability":"Dev scripts, AI Studio artifacts, math helper CLI","source":"scripts/, .aistudio, math compesor/helper","outcome":"not migrated (dev tooling, not part of the app)","status":"accepted","next_action":null}
+]

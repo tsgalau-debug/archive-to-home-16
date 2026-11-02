@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Game engine lives in src/game (ported Angular services) and uses the signal/inject shim in src/game/ng.ts; React views subscribe via hooks in src/game/react.ts. Why: keeps the large engine code unchanged from the original.
+- The game UI is client-only (ClientOnly + lazy in src/routes/index.tsx). Why: the engine needs IndexedDB, Web Workers and WASM.
