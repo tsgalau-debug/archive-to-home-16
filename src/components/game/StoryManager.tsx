@@ -471,7 +471,7 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
                 id="btn-close-story-manager"
                 type="button"
                 onClick={(event) => {
-                  close.emit();
+                  onClose?.();
                 }}
                 aria-label="Tutup Manajer Cerita"
                 className={[
