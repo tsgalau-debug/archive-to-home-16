@@ -823,7 +823,7 @@ export function KnowledgeGraph() {
                   </Fragment>; })}
                 </ul>
               </div>
-            </Fragment>; })} {getQuests().length === 0 ? <>
+            </Fragment>; })} {getDisplayedInspectorEntities().length === 0 ? <>
               <div  className={['text-center py-8 px-4 border border-dashed border-zinc-800 rounded-xl bg-zinc-950/40 space-y-2'].join(" ")}>
                 <Icon name="psychology" className="text-zinc-600 text-2xl" />
                 <p  className={['text-xs text-zinc-300 font-medium'].join(" ")}>Belum ada fakta memori yang cocok.</p>
