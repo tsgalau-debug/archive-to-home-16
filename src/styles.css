@@ -390,3 +390,5 @@ body {
   -webkit-hyphens: auto;
   text-wrap: pretty;
 }
+
+html, body { overscroll-behavior: none; overflow-x: hidden; }
