@@ -337,7 +337,7 @@ export function Story() {
 
                                 {block.narration ? (
                                   <>
-                                    <div className="text-zinc-200 leading-relaxed whitespace-pre-wrap font-serif text-[13.5px] sm:text-sm">
+                                    <div className="text-zinc-200 whitespace-pre-wrap story-prose">
                                       {block.narration}
                                     </div>
                                   </>
@@ -345,7 +345,7 @@ export function Story() {
 
                                 {block.dialogue && block.dialogue !== "..." ? (
                                   <>
-                                    <blockquote className="pl-3 border-l border-emerald-500/60 text-emerald-100/90 italic font-serif text-[13.5px] sm:text-sm leading-relaxed">
+                                    <blockquote className="pl-3 border-l border-emerald-500/60 text-emerald-100/90 italic story-prose">
                                       "{block.dialogue}"
                                     </blockquote>
                                   </>
@@ -358,7 +358,7 @@ export function Story() {
                     </>
                   ) : (
                     <>
-                      <div className="text-zinc-200 leading-relaxed whitespace-pre-wrap font-serif text-[13.5px] sm:text-sm">
+                      <div className="text-zinc-200 whitespace-pre-wrap story-prose">
                         {entry.narrative}
                       </div>
                     </>
