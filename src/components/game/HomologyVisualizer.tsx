@@ -52,28 +52,27 @@ export function HomologyVisualizer() {
 
 return (<>
 
-    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-neutral-100 flex flex-col gap-4 shadow-xl">
-      
-      <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-        <div className="flex items-center gap-2">
-          <Icon className="text-amber-400" name="hub" />
-          <div>
-            <h3 className="font-bold text-sm text-neutral-100 tracking-wide">Topological State Sync & Homology Tracking</h3>
-            <p className="text-xs text-neutral-400">Vietoris-Rips Simplicial Complex & Betti Invariants (β₀, β₁)</p>
-          </div>
+    <div className="bg-zinc-950 text-zinc-200 flex flex-col divide-y divide-zinc-800/80">
+
+      <div className="pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Icon className="text-amber-400 text-[15px] w-[15px] h-[15px] shrink-0" name="hub" />
+          <h3 className="text-xs font-semibold text-zinc-100 tracking-tight truncate">Topological State Sync & Homology Tracking</h3>
+          <span aria-hidden="true" className="text-zinc-700 hidden sm:inline select-none">·</span>
+          <span className="text-[11px] text-zinc-500 font-mono hidden sm:inline">Vietoris-Rips Complex · Betti β₀/β₁</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/50">
+          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/50">
             β₀: {homology()?.betti0 ?? 0} (Klaster)
           </span>
-          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
+          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
             β₁: {homology()?.betti1 ?? 0} (Cavity/Loop)
           </span>
         </div>
       </div>
 
-      
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-neutral-950/60 p-3 rounded-lg border border-neutral-800/80">
+
+      <div className="py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <span className="text-xs text-neutral-400 whitespace-nowrap">Filtration Epsilon (ε):</span>
           <input

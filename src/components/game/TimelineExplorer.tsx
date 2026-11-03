@@ -254,31 +254,25 @@ export function TimelineExplorer() {
 
 return (<>
 
-    <div className="bg-zinc-950 border border-zinc-800/80 rounded-xl text-zinc-200 flex flex-col divide-y divide-zinc-800/80 max-w-5xl mx-auto">
-      
-      <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Icon className="text-purple-400 !w-5 !h-5 !text-[20px]" name="account_tree" />
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-                Multi-World Timeline Explorer
-              </h2>
-              <span className="text-[11px] font-mono text-purple-300 border-b border-purple-500/50 pb-0.5">
-                DAG · State Snapshot · 3-Way Merge
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Cabangkan realitas cerita (State + Memori Holografik), uji hipotesis What-If, dan rekonsiliasi cabang kembali ke Trunk.
-            </p>
-          </div>
+    <div className="bg-zinc-950 text-zinc-200 flex flex-col divide-y divide-zinc-800/80 max-w-[1440px] w-full mx-auto">
+
+      <div className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Icon className="text-purple-400 !w-[15px] !h-[15px] !text-[15px] shrink-0" name="account_tree" />
+          <h2 className="text-xs font-semibold tracking-tight text-zinc-100 truncate">
+            Multi-World Timeline Explorer
+          </h2>
+          <span aria-hidden="true" className="text-zinc-700 hidden sm:inline select-none">·</span>
+          <span className="text-[11px] font-mono text-zinc-500 hidden sm:inline">
+            DAG · State Snapshot · 3-Way Merge
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => { openForkModal(); }}
-            className="px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-sm bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Icon className="!w-3.5 !h-3.5 !text-[14px]" name="call_split" />
             Fork Garis Waktu
@@ -286,7 +280,7 @@ return (<>
           <button
             type="button"
             onClick={() => { openWhatIfModal(); }}
-            className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-700/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-sm bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-zinc-700/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Icon className="!w-3.5 !h-3.5 !text-[14px]" name="psychology" />
             What-If Sandbox
@@ -294,8 +288,8 @@ return (<>
         </div>
       </div>
 
-      
-      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-800/80 bg-zinc-900/30">
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-800/80">
         <div className="px-4 py-3 flex flex-col gap-0.5">
           <span className="text-[11px] text-zinc-400">Realitas Aktif</span>
           <span className="text-xs font-semibold text-emerald-400 truncate">{activeNodeName()}</span>
