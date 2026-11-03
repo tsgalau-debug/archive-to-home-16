@@ -25,7 +25,7 @@ export const Route = createFileRoute("/")({
 
 function Loading() {
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-zinc-400 text-xs font-mono">
+    <div className="flex h-[100dvh] items-center justify-center bg-zinc-950 text-zinc-400 text-xs font-mono">
       Memuat Guardian Engine…
     </div>
   );

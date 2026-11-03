@@ -26,8 +26,8 @@ export default function GameApp() {
   const mc = gs.mcState;
 
   return (
-    <div className="flex h-screen w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden relative flex-col">
-      <header className="h-10 border-b border-zinc-800/80 flex items-center justify-between px-3 sm:px-5 bg-zinc-950 shrink-0 z-20 gap-4">
+    <div className="flex h-[100dvh] w-full max-w-[100vw] bg-zinc-950 text-zinc-100 font-sans overflow-hidden relative flex-col">
+      <header style={{ paddingTop: "env(safe-area-inset-top)" }} className="min-h-10 border-b border-zinc-800/80 flex items-center justify-between px-3 sm:px-5 bg-zinc-950 shrink-0 z-20 gap-4">
         <div className="flex items-center gap-3 min-w-0 shrink">
           <button
             id="btn-open-story-manager"
@@ -93,18 +93,6 @@ export default function GameApp() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex sm:hidden items-center gap-0.5 mr-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                title={t.label}
-                className={cn("p-1.5 transition-colors", activeTab === t.id ? "text-emerald-400" : "text-zinc-500")}
-              >
-                <Icon name={t.icon} className="text-[17px] w-[17px] h-[17px]" />
-              </button>
-            ))}
-          </div>
           <button
             id="btn-open-system-modal"
             onClick={() => setActiveModal("settings" as ActiveModalType)}
@@ -117,7 +105,7 @@ export default function GameApp() {
         </div>
       </header>
 
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           <div className={cn("flex-1 h-full overflow-hidden", activeTab !== "story" && "hidden")}>
             <Story />
@@ -144,6 +132,26 @@ export default function GameApp() {
           )}
         </div>
       </div>
+
+      <nav
+        aria-label="Navigasi Bawah"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="sm:hidden shrink-0 border-t border-zinc-800/80 bg-zinc-950 grid grid-cols-5 z-20"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-0.5 py-1.5 min-w-0 border-t-2 -mt-px transition-colors",
+              activeTab === t.id ? "border-emerald-500 text-emerald-400" : "border-transparent text-zinc-500",
+            )}
+          >
+            <Icon name={t.icon} className="text-[18px] w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium truncate max-w-full px-1">{t.label}</span>
+          </button>
+        ))}
+      </nav>
 
       {gs.showStoryManagerModal() && <StoryManager onClose={() => gs.showStoryManagerModal.set(false)} />}
       <SystemModal activeModal={activeModal} onClose={() => setActiveModal("none")} />
