@@ -52,30 +52,29 @@ export function HomologyVisualizer() {
 
 return (<>
 
-    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-neutral-100 flex flex-col gap-4 shadow-xl">
-      
-      <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-        <div className="flex items-center gap-2">
-          <Icon className="text-amber-400" name="hub" />
-          <div>
-            <h3 className="font-bold text-sm text-neutral-100 tracking-wide">Topological State Sync & Homology Tracking</h3>
-            <p className="text-xs text-neutral-400">Vietoris-Rips Simplicial Complex & Betti Invariants (β₀, β₁)</p>
-          </div>
+    <div className="bg-zinc-950 text-zinc-200 flex flex-col divide-y divide-zinc-800/80">
+
+      <div className="pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Icon className="text-amber-400 text-[15px] w-[15px] h-[15px] shrink-0" name="hub" />
+          <h3 className="text-xs font-semibold text-zinc-100 tracking-tight truncate">Topological State Sync & Homology Tracking</h3>
+          <span aria-hidden="true" className="text-zinc-700 hidden sm:inline select-none">·</span>
+          <span className="text-[11px] text-zinc-500 font-mono hidden sm:inline">Vietoris-Rips Complex · Betti β₀/β₁</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/50">
+          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/50">
             β₀: {homology()?.betti0 ?? 0} (Klaster)
           </span>
-          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
+          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
             β₁: {homology()?.betti1 ?? 0} (Cavity/Loop)
           </span>
         </div>
       </div>
 
-      
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-neutral-950/60 p-3 rounded-lg border border-neutral-800/80">
+
+      <div className="py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <span className="text-xs text-neutral-400 whitespace-nowrap">Filtration Epsilon (ε):</span>
+          <span className="text-xs text-zinc-400 whitespace-nowrap">Filtration Epsilon (ε):</span>
           <input
             type="range"
             min="0.1"
@@ -88,7 +87,7 @@ return (<>
           <span className="font-mono text-xs text-amber-400 font-bold">{filtrationEpsilon.toFixed(2)}</span>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-neutral-400">
+        <div className="flex items-center gap-4 text-xs text-zinc-400">
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
             0-Simplex ({homology()?.totalVertices ?? 0})
@@ -105,12 +104,12 @@ return (<>
       </div>
 
       
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
         
-        <div className="lg:col-span-7 bg-neutral-950 rounded-lg border border-neutral-800 p-2 relative flex flex-col items-center justify-center min-h-[300px] overflow-hidden">
+        <div className="lg:col-span-7 bg-zinc-950 rounded-sm border border-zinc-800 p-2 relative flex flex-col items-center justify-center min-h-[300px] overflow-hidden">
           {!homology() || homology()!.simplices0.length === 0 ? <>
-            <div className="flex flex-col items-center justify-center text-neutral-500 gap-2 py-12">
-              <Icon className="text-3xl text-neutral-600" name="bubble_chart" />
+            <div className="flex flex-col items-center justify-center text-zinc-500 gap-2 py-12">
+              <Icon className="text-3xl text-zinc-600" name="bubble_chart" />
               <p className="text-xs">Belum ada NPC aktif dalam turn ini untuk dipetakan.</p>
             </div>
           </> : <>
@@ -209,15 +208,15 @@ return (<>
         
         <div className="lg:col-span-5 flex flex-col gap-3">
           
-          <div className="bg-neutral-950 rounded-lg border border-neutral-800 p-3 flex flex-col gap-2">
-            <span className="text-xs font-bold text-neutral-300 flex items-center gap-1.5">
+          <div className="bg-zinc-950 rounded-sm border border-zinc-800 p-3 flex flex-col gap-2">
+            <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
               <Icon className="text-xs text-amber-400" name="group_work" />
               Formasi Topologis Aktif ({homology()?.formations?.length ?? 0})
             </span>
 
             <div className="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto pr-1">
               {!homology()?.formations?.length ? <>
-                <p className="text-xs text-neutral-500 italic">Tidak ada formasi khusus (keadaan netral).</p>
+                <p className="text-xs text-zinc-500 italic">Tidak ada formasi khusus (keadaan netral).</p>
               </> : <>
                 {(homology()!.formations).map((form) => <Fragment key={form.title}>
                   <div
@@ -237,21 +236,21 @@ return (<>
           </div>
 
           
-          <div className="bg-neutral-950 rounded-lg border border-neutral-800 p-3 flex flex-col gap-2">
-            <span className="text-xs font-bold text-neutral-300 flex items-center gap-1.5">
+          <div className="bg-zinc-950 rounded-sm border border-zinc-800 p-3 flex flex-col gap-2">
+            <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
               <Icon className="text-xs text-cyan-400" name="bar_chart" />
               Persistent Homology Lifetime (ε Filtration)
             </span>
 
             <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto pr-1">
               {!homology()?.persistenceDiagram?.length ? <>
-                <p className="text-xs text-neutral-500 italic">Belum ada fitur persisten.</p>
+                <p className="text-xs text-zinc-500 italic">Belum ada fitur persisten.</p>
               </> : <>
                 {(homology()!.persistenceDiagram).map((bar) => <Fragment key={bar.featureName}>
                   <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                    <div className="flex items-center justify-between text-[10px] text-zinc-400">
                       <span className="truncate max-w-[180px]">{bar.featureName}</span>
-                      <span className="font-mono text-neutral-300">
+                      <span className="font-mono text-zinc-300">
                         [{bar.birth.toFixed(2)} → {bar.death >= 1.0 ? '∞' : bar.death.toFixed(2)}]
                       </span>
                     </div>
