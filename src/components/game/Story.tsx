@@ -27,9 +27,24 @@ export function Story() {
       previous.current.length !== length ||
       previous.current.processing !== processing
     ) {
+      const grew = length > previous.current.length && previous.current.length > 0;
       previous.current = { length, processing };
       const node = scrollContainer.current;
-      if (node) node.scrollTop = node.scrollHeight;
+      if (!node) return;
+      const last = node.querySelector<HTMLElement>("article[data-latest='true']");
+      if (grew && last) {
+        const top =
+          last.getBoundingClientRect().top -
+          node.getBoundingClientRect().top +
+          node.scrollTop;
+        requestAnimationFrame(() =>
+          node.scrollTo({ top: Math.max(0, top - 4), behavior: "smooth" }),
+        );
+      } else if (processing) {
+        node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+      } else if (length > 0 && previous.current.length === length && !grew) {
+        // initial load / done processing without a new scene: keep position
+      }
     }
   });
   const latestChoices = gameState.chronicle[length - 1]?.choices ?? [];
@@ -311,7 +326,13 @@ export function Story() {
           {gameState.chronicle.map((entry, turnIdx) => {
             return (
               <Fragment key={turnIdx}>
-                <article className="py-4 first:pt-0 space-y-3.5">
+                <article
+                  data-latest={turnIdx === length - 1 ? "true" : undefined}
+                  className={[
+                    "py-4 first:pt-0 space-y-3.5",
+                    turnIdx === length - 1 ? "scene-rise" : "",
+                  ].join(" ")}
+                >
                   <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-zinc-500 tabular-nums">
                     <span>Giliran {String(turnIdx + 1).padStart(2, "0")}</span>
                     {entry.mc_state?.locationName || entry.mc_state?.time ? (
