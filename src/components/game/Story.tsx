@@ -326,7 +326,7 @@ export function Story() {
                                           >
                                             ·
                                           </span>
-                                          <span className="text-zinc-400 italic text-xs">
+                                          <span className="text-zinc-400 italic font-normal story-prose">
                                             {block.action}
                                           </span>
                                         </>
