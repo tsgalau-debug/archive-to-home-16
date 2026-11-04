@@ -344,7 +344,7 @@ export function Story() {
       <div
         ref={scrollContainer}
         onScroll={() => checkActions(true)}
-        className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-4"
+        className="relative flex-1 overflow-y-auto px-3 sm:px-8 py-4"
       >
         <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
           {gameState.chronicle.map((entry, turnIdx) => {

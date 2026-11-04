@@ -383,13 +383,17 @@ body {
 
 @utility story-prose {
   font-family: var(--font-serif);
-  font-size: 15px;
-  line-height: 1.8;
+  font-size: 13.5px;
+  line-height: 1.7;
   text-align: justify;
   text-justify: inter-word;
   hyphens: auto;
   -webkit-hyphens: auto;
   text-wrap: pretty;
+  @media (min-width: 640px) {
+    font-size: 15px;
+    line-height: 1.8;
+  }
 }
 
 html, body { overscroll-behavior: none; overflow-x: hidden; }
