@@ -225,6 +225,7 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
               peran: "Peran",
               scheduleArchetype: "resident",
               kepribadian: "Kepribadian",
+              deskripsiFisik: "Tinggi, rambut hitam panjang, mata cokelat, memakai kimono biru",
               aktivitas: "Aktivitas",
             },
           ],

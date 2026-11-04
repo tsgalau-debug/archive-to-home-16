@@ -139,6 +139,7 @@ export function buildScopedSystemRules(ctx: ScopedRulesContext) {
     nama: npc.nama,
     peran: npc.peran || npc.role || 'Warga & Kenalan Lokal',
     kepribadian: npc.kepribadian || npc.personality || 'Natural dan responsif',
+    ...(npc.deskripsiFisik ? { deskripsi_fisik: npc.deskripsiFisik } : {}),
     tujuan: npc.tujuan || npc.goal || `Beraktivitas di ${npc.lokasi || locationName}`,
     gaya_bicara: npc.gaya_bicara || npc.voiceStyle || 'Natural dan kontekstual',
     arketipe_jadwal: npc.scheduleArchetype || 'resident',

@@ -144,6 +144,7 @@ export function generateWorldGenesis(payload: CreateStoryPayload): WorldGenesisO
         role: rawNpc.peran?.trim() || undefined,
         kepribadian: rawNpc.kepribadian?.trim() || undefined,
         personality: rawNpc.kepribadian?.trim() || undefined,
+        deskripsiFisik: typeof rawNpc.deskripsiFisik === 'string' ? rawNpc.deskripsiFisik.trim() || undefined : undefined,
         tujuan: rawNpc.tujuan?.trim() || undefined,
         goal: rawNpc.tujuan?.trim() || undefined,
         gaya_bicara: rawNpc.gaya_bicara?.trim() || undefined,
@@ -161,7 +162,8 @@ export function generateWorldGenesis(payload: CreateStoryPayload): WorldGenesisO
       output.initialTrust[npcName] = npcTrust;
       output.knowledgeGraph[npcName] = [
         `${npcName} (${rawNpc.peran || 'Tokoh Penting'}) berada di ${npcLoc}: ${npcAct}`,
-        rawNpc.kepribadian ? `Kepribadian: ${rawNpc.kepribadian}.` : `Memiliki relasi awal (Trust ${npcTrust}/100) dengan ${mcName}.`
+        rawNpc.kepribadian ? `Kepribadian: ${rawNpc.kepribadian}.` : `Memiliki relasi awal (Trust ${npcTrust}/100) dengan ${mcName}.`,
+        ...(typeof rawNpc.deskripsiFisik === 'string' && rawNpc.deskripsiFisik.trim() ? [`Penampilan fisik ${npcName}: ${rawNpc.deskripsiFisik.trim()}`] : [])
       ];
       if (!output.activeLoreKeys.includes(npcName)) {
         output.activeLoreKeys.push(npcName);
