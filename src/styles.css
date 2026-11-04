@@ -163,7 +163,7 @@
 
 @theme {
   /* 60-30 Neutral & Structural Surfaces: Midnight Blue (#2c3e50), Wet Asphalt (#34495e), Asbestos (#7f8c8d), Concrete (#95a5a6), Silver (#bdc3c7), Clouds (#ecf0f1) */
-  --color-zinc-950: #1e2b37;
+  --color-zinc-950: #121316; /* soft black app surface */
   --color-zinc-900: #2c3e50;
   --color-zinc-800: #34495e;
   --color-zinc-700: #46607a;
@@ -175,7 +175,7 @@
   --color-zinc-100: #ecf0f1;
   --color-zinc-50: #f7f9fa;
 
-  --color-neutral-950: #1e2b37;
+  --color-neutral-950: #121316; /* soft black app surface */
   --color-neutral-900: #2c3e50;
   --color-neutral-800: #34495e;
   --color-neutral-700: #46607a;
@@ -187,7 +187,7 @@
   --color-neutral-100: #ecf0f1;
   --color-neutral-50: #f7f9fa;
 
-  --color-slate-950: #1e2b37;
+  --color-slate-950: #121316; /* soft black app surface */
   --color-slate-900: #2c3e50;
   --color-slate-800: #34495e;
   --color-slate-700: #46607a;
