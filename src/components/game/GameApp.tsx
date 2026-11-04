@@ -75,6 +75,15 @@ export default function GameApp() {
           </div>
         </div>
 
+        <div className="sm:hidden flex-1 min-w-0 flex items-center justify-end pr-6">
+          <span
+            className="text-[11px] font-mono text-zinc-300 truncate text-right"
+            title={(mc as any).locationName || mc.location}
+          >
+            {(mc as any).locationName || mc.location || "Titik Awal"}
+          </span>
+        </div>
+
         <nav className="hidden sm:flex items-center h-full gap-1 lg:gap-2 overflow-x-auto no-scrollbar shrink-0" aria-label="Navigasi Utama">
           {TABS.map((t) => (
             <button
