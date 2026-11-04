@@ -180,10 +180,10 @@ export function Story() {
             <span className="text-emerald-400">
               {gameState.mcState.time || "08:00"}
             </span>
-            <span className="text-zinc-700" aria-hidden="true">
+            <span className="text-zinc-700 hidden sm:inline" aria-hidden="true">
               ·
             </span>
-            <span className="truncate">
+            <span className="truncate hidden sm:inline-block max-w-[140px] align-bottom">
               {gameState.mcState.locationName || gameState.mcState.location}
             </span>
           </div>
