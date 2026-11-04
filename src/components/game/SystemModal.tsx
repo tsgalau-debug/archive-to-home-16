@@ -406,6 +406,24 @@ export function SystemModal({
                         RPD) secara bijak untuk adegan krusial.
                       </p>
                     </div>
+                    <div className="border-t border-zinc-800 pt-4">
+                      <label
+                        htmlFor="narrative-style"
+                        className="text-[11px] uppercase tracking-widest font-bold text-zinc-400 mb-2 block"
+                      >
+                        Gaya Narasi Kustom
+                      </label>
+                      <textarea
+                        id="narrative-style"
+                        rows={6}
+                        defaultValue={gameState.narrativeStyle}
+                        onChange={(e) => gameState.setNarrativeStyle(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-200 text-sm focus:outline-none focus:border-emerald-500 resize-y leading-relaxed"
+                      />
+                      <p className="text-[10px] text-zinc-400 mt-2 leading-relaxed">
+                        Tersimpan otomatis dan dipakai AI di setiap giliran. Kosongkan untuk gaya bawaan.
+                      </p>
+                    </div>
                   </div>
                 </>
               ) : activeModal === "history" ? (
