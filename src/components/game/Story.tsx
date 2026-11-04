@@ -66,6 +66,41 @@ export function Story() {
     void engine.processTurn(gameState.getInitialStoryPrompt());
   };
 
+  function findNpc(name: string) {
+    const lower = name.trim().toLowerCase();
+    if (!lower) return undefined;
+    for (const [key, npc] of Object.entries(gameState.npcStates || {})) {
+      const display = (npc.nama || key.replaceAll("_", " ")).toLowerCase();
+      if (display === lower || lower.includes(display) || display.includes(lower)) {
+        return { key, npc };
+      }
+    }
+    return undefined;
+  }
+
+  function openCharacterPanel(name: string) {
+    setInspectedName(name);
+    setPanelEntered(false);
+    requestAnimationFrame(() => requestAnimationFrame(() => setPanelEntered(true)));
+  }
+
+  function closeCharacterPanel() {
+    setPanelEntered(false);
+    setTimeout(() => setInspectedName(null), 200);
+  }
+
+  useEffect(() => {
+    if (!inspectedName) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeCharacterPanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inspectedName]);
+
+  const inspectedNpc = inspectedName ? findNpc(inspectedName) : undefined;
+  const inspectedIsMc = inspectedName ? isMc(inspectedName) : false;
+
   return (
     <div className="flex flex-col h-full bg-zinc-950 text-zinc-200 font-sans relative">
       <div className="h-8 border-b border-zinc-800/80 px-4 sm:px-6 flex items-center justify-between bg-zinc-950/95 shrink-0 z-10 text-xs">
