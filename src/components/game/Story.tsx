@@ -15,6 +15,26 @@ export function Story() {
   const previous = useRef({ length: 0, processing: false });
   const processing = engine.isProcessing();
   const length = gameState.chronicle.length;
+  const [showActions, setShowActions] = useState(false);
+  const lastScrollTop = useRef(0);
+  const checkActions = (fromScroll: boolean) => {
+    const node = scrollContainer.current;
+    if (!node) return;
+    const distance = node.scrollHeight - node.scrollTop - node.clientHeight;
+    const goingUp = node.scrollTop < lastScrollTop.current - 2;
+    lastScrollTop.current = node.scrollTop;
+    if (node.scrollHeight <= node.clientHeight + 4 || distance < 24) {
+      setShowActions(true);
+    } else if (!fromScroll || (goingUp && distance > 60)) {
+      setShowActions(false);
+    }
+  };
+  useEffect(() => {
+    // re-evaluate after a new scene lands (after its scroll animation)
+    const t = window.setTimeout(() => checkActions(false), 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [length, processing]);
   useEffect(() => {
     if (gameState.pendingStoryAction) {
       const action = gameState.pendingStoryAction;
@@ -323,6 +343,7 @@ export function Story() {
 
       <div
         ref={scrollContainer}
+        onScroll={() => checkActions(true)}
         className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-4"
       >
         <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
@@ -485,7 +506,15 @@ export function Story() {
           <>
             {" "}
             {latestChoices.length > 0 && !engine.isProcessing() ? (
-              <>
+              <div
+                className={[
+                  "grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out",
+                  showActions
+                    ? "grid-rows-[1fr] opacity-100 translate-y-0"
+                    : "grid-rows-[0fr] opacity-0 translate-y-6 pointer-events-none",
+                ].join(" ")}
+              >
+                <div className="overflow-hidden min-h-0">
                 <div className="max-w-5xl w-full mx-auto space-y-2">
                   <div className="divide-y divide-zinc-800/60 border-b border-zinc-800/60">
                     {latestChoices.map((choice, idx) => {
@@ -534,7 +563,8 @@ export function Story() {
                     </button>
                   </div>
                 </div>
-              </>
+                </div>
+              </div>
             ) : null}{" "}
           </>
         )}
