@@ -340,19 +340,24 @@ export function Story() {
                                     <div className="flex flex-wrap items-baseline gap-2 text-xs">
                                       {block.name ? (
                                         <>
-                                          <span
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              openCharacterPanel(block.name)
+                                            }
+                                            title="Lihat data karakter"
                                             className={[
-                                              "font-mono font-bold uppercase tracking-wider text-[11px]",
+                                              "font-mono font-bold uppercase tracking-wider text-[11px] cursor-pointer underline decoration-dotted underline-offset-4 decoration-zinc-600 hover:decoration-current transition-colors",
                                               isMc(block.name)
-                                                ? "text-emerald-400"
+                                                ? "text-emerald-400 hover:text-emerald-300"
                                                 : "",
                                               !isMc(block.name)
-                                                ? "text-amber-400"
+                                                ? "text-amber-400 hover:text-amber-300"
                                                 : "",
                                             ].join(" ")}
                                           >
                                             {block.name}
-                                          </span>
+                                          </button>
                                         </>
                                       ) : null}
                                       {block.action ? (
