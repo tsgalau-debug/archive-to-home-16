@@ -541,6 +541,9 @@ export function NpcMap(_props: NpcMapProps) {
                           </div>
 
                           
+                          {npc.value.deskripsiFisik ? <>
+                            <div className={['text-[11px] text-zinc-500'].join(" ")}><strong className={['font-normal text-zinc-400'].join(" ")}>Fisik:</strong> {npc.value.deskripsiFisik}</div>
+                          </> : null}
                           {npc.value.kepribadian || npc.value.tujuan ? <>
                             <div  className={['text-[11px] text-zinc-500 flex flex-wrap items-baseline gap-x-2 gap-y-0.5'].join(" ")}>
                               {npc.value.kepribadian ? <>

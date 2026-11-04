@@ -112,6 +112,7 @@ export interface NpcState {
   role?: string | undefined;
   kepribadian?: string | undefined;
   personality?: string | undefined;
+  deskripsiFisik?: string | undefined;
   tujuan?: string | undefined;
   goal?: string | undefined;
   gaya_bicara?: string | undefined;
@@ -154,6 +155,7 @@ export interface InitialCustomNpcInput {
   peran?: string | undefined;
   scheduleArchetype?: NpcScheduleArchetype | undefined;
   kepribadian?: string | undefined;
+  deskripsiFisik?: string | undefined;
   tujuan?: string | undefined;
   gaya_bicara?: string | undefined;
   lokasi?: string | undefined;
