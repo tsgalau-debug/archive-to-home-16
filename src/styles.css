@@ -63,20 +63,20 @@
 
 :root {
   --radius: 0.625rem;
-  /* The app is dark-only, so the base theme is the soft-black one. */
-  --background: oklch(0.187 0.006 271.1);
+  /* The app is dark-only, so the base theme is the grey one. */
+  --background: oklch(0.309 0 270);
   --foreground: oklch(0.952 0.005 216.1);
-  --card: oklch(0.230 0.011 260.7);
+  --card: oklch(0.348 0 270);
   --card-foreground: oklch(0.952 0.005 216.1);
-  --popover: oklch(0.230 0.011 260.7);
+  --popover: oklch(0.348 0 270);
   --popover-foreground: oklch(0.952 0.005 216.1);
   --primary: oklch(0.929 0.013 255.508);
   --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.272 0.014 261.7);
+  --secondary: oklch(0.375 0 270);
   --secondary-foreground: oklch(0.952 0.005 216.1);
-  --muted: oklch(0.272 0.014 261.7);
+  --muted: oklch(0.375 0 270);
   --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.272 0.014 261.7);
+  --accent: oklch(0.375 0 270);
   --accent-foreground: oklch(0.952 0.005 216.1);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
