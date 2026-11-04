@@ -33,13 +33,16 @@ export function Story() {
       if (!node) return;
       const last = node.querySelector<HTMLElement>("article[data-latest='true']");
       if (grew && last) {
-        const top =
-          last.getBoundingClientRect().top -
-          node.getBoundingClientRect().top +
-          node.scrollTop;
-        requestAnimationFrame(() =>
-          node.scrollTo({ top: Math.max(0, top - 4), behavior: "smooth" }),
-        );
+        // offsetTop ignores the rise animation's transform, so the stop point is exact
+        requestAnimationFrame(() => {
+          let top = 0;
+          let el: HTMLElement | null = last;
+          while (el && el !== node) {
+            top += el.offsetTop;
+            el = el.offsetParent as HTMLElement | null;
+          }
+          node.scrollTo({ top: Math.max(0, top - 4), behavior: "smooth" });
+        });
       } else if (processing) {
         node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
       } else if (length > 0 && previous.current.length === length && !grew) {
@@ -320,7 +323,7 @@ export function Story() {
 
       <div
         ref={scrollContainer}
-        className="flex-1 overflow-y-auto px-4 sm:px-8 py-4"
+        className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-4"
       >
         <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
           {gameState.chronicle.map((entry, turnIdx) => {
