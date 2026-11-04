@@ -9,6 +9,8 @@ export function Story() {
   const [customAction, setCustomAction] = useState("");
   const [showQuestDrawer, setShowQuestDrawer] = useState(false);
   const [showCombatDrawer, setShowCombatDrawer] = useState(true);
+  const [inspectedName, setInspectedName] = useState<string | null>(null);
+  const [panelEntered, setPanelEntered] = useState(false);
   const scrollContainer = useRef<HTMLDivElement>(null);
   const previous = useRef({ length: 0, processing: false });
   const processing = engine.isProcessing();
