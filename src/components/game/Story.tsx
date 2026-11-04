@@ -515,6 +515,202 @@ export function Story() {
           </>
         )}
       </div>
+
+      {inspectedName ? (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            aria-label="Tutup panel karakter"
+            onClick={() => closeCharacterPanel()}
+            className={[
+              "absolute inset-0 bg-black/60 transition-opacity duration-200",
+              panelEntered ? "opacity-100" : "opacity-0",
+            ].join(" ")}
+          />
+          <aside
+            className={[
+              "absolute right-0 top-0 h-full w-full max-w-sm bg-zinc-950 border-l border-zinc-800/80 flex flex-col text-zinc-200 font-sans transition-transform duration-200 ease-out",
+              panelEntered ? "translate-x-0" : "translate-x-full",
+            ].join(" ")}
+          >
+            <div className="h-10 border-b border-zinc-800/80 px-4 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon
+                  className={[
+                    "text-[15px] w-[15px] h-[15px] shrink-0",
+                    inspectedIsMc ? "text-emerald-400" : "text-amber-400",
+                  ].join(" ")}
+                  name={inspectedIsMc ? "person" : "groups"}
+                />
+                <span className="font-mono font-bold uppercase tracking-wider text-[11px] truncate">
+                  {inspectedName}
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 shrink-0">
+                  {inspectedIsMc ? "Tokoh Utama" : "NPC"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => closeCharacterPanel()}
+                aria-label="Tutup"
+                className="text-zinc-500 hover:text-zinc-200 transition-colors shrink-0"
+              >
+                <Icon className="text-[16px] w-[16px] h-[16px]" name="close" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
+              {inspectedIsMc ? (
+                <div className="divide-y divide-zinc-800/60">
+                  <PanelRow label="Gelar" value={gameState.mcState.title} />
+                  <PanelRow
+                    label="Kepribadian"
+                    value={gameState.mcState.personality}
+                  />
+                  <PanelRow
+                    label="Latar Belakang"
+                    value={gameState.mcState.background}
+                  />
+                  <PanelRow label="Tujuan" value={gameState.mcState.goal} />
+                  <PanelRow
+                    label="Level"
+                    value={
+                      gameState.mcState.level != null
+                        ? `Lv ${gameState.mcState.level} · EXP ${gameState.mcState.exp ?? 0}/${gameState.mcState.maxExp ?? 100}`
+                        : undefined
+                    }
+                  />
+                  <PanelRow label="Status" value={gameState.mcState.status} />
+                  <PanelRow
+                    label="Lokasi"
+                    value={
+                      gameState.mcState.locationName ||
+                      gameState.mcState.location
+                    }
+                  />
+                  <PanelRow
+                    label="Senjata"
+                    value={gameState.mcState.equipped?.weapon}
+                  />
+                  <PanelRow
+                    label="Pelindung"
+                    value={gameState.mcState.equipped?.armor}
+                  />
+                  {gameState.mcState.stats &&
+                  Object.keys(gameState.mcState.stats).length > 0 ? (
+                    <div className="py-2">
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-1">
+                        Statistik
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-300 tabular-nums">
+                        {Object.entries(gameState.mcState.stats).map(
+                          ([key, val]) => (
+                            <span key={key}>
+                              <span className="text-zinc-500">{key}</span>{" "}
+                              {String(val)}
+                            </span>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                  {gameState.mcState.inventory &&
+                  gameState.mcState.inventory.length > 0 ? (
+                    <div className="py-2">
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-1">
+                        Inventaris ({gameState.mcState.inventory.length})
+                      </div>
+                      <div className="text-zinc-300 leading-relaxed">
+                        {gameState.mcState.inventory.join(" · ")}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : inspectedNpc ? (
+                <div className="divide-y divide-zinc-800/60">
+                  <PanelRow
+                    label="Peran"
+                    value={inspectedNpc.npc.peran || inspectedNpc.npc.role}
+                  />
+                  <PanelRow
+                    label="Faksi"
+                    value={inspectedNpc.npc.faksi || inspectedNpc.npc.faction}
+                  />
+                  <PanelRow
+                    label="Lokasi"
+                    value={inspectedNpc.npc.lokasi || inspectedNpc.npc.location}
+                  />
+                  <PanelRow
+                    label="Aktivitas"
+                    value={
+                      inspectedNpc.npc.aktivitas || inspectedNpc.npc.activity
+                    }
+                  />
+                  <PanelRow
+                    label="Mood"
+                    value={inspectedNpc.npc.mood || inspectedNpc.npc.status}
+                  />
+                  <PanelRow
+                    label="Kepercayaan"
+                    value={`${gameState.getNpcTrust(inspectedNpc.npc.nama || inspectedName)}/100`}
+                  />
+                  <PanelRow
+                    label="Kepribadian"
+                    value={
+                      inspectedNpc.npc.kepribadian ||
+                      inspectedNpc.npc.personality
+                    }
+                  />
+                  <PanelRow
+                    label="Fisik"
+                    value={inspectedNpc.npc.deskripsiFisik}
+                  />
+                  <PanelRow
+                    label="Tujuan"
+                    value={inspectedNpc.npc.tujuan || inspectedNpc.npc.goal}
+                  />
+                  <PanelRow
+                    label="Gaya Bicara"
+                    value={
+                      inspectedNpc.npc.gaya_bicara ||
+                      inspectedNpc.npc.voiceStyle
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="py-8 text-center text-zinc-500 text-xs space-y-1.5">
+                  <Icon
+                    className="text-[22px] w-[22px] h-[22px] text-zinc-600"
+                    name="person_search"
+                  />
+                  <p>
+                    Data rinci untuk "{inspectedName}" belum tercatat di
+                    direktori dunia.
+                  </p>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PanelRow({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string | number | undefined;
+}) {
+  if (value === undefined || value === null || value === "") return null;
+  return (
+    <div className="py-2">
+      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-0.5">
+        {label}
+      </div>
+      <div className="text-zinc-200 leading-relaxed">{String(value)}</div>
     </div>
   );
 }
