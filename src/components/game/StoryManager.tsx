@@ -209,6 +209,60 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
     isCreatingNew.set(true);
   }
 
+  const jsonFileRef = useRef<HTMLInputElement>(null);
+  const [jsonMsg, setJsonMsg] = useState<string | null>(null);
+
+  function downloadJsonTemplate() {
+    const template = {
+      ...createForm.value,
+      title: createForm.value.title || "Judul Cerita",
+      mcName: createForm.value.mcName || "Nama Tokoh Utama",
+      initialNpcs: customInitialNpcs().length
+        ? customInitialNpcs()
+        : [
+            {
+              nama: "Nama NPC",
+              peran: "Peran",
+              scheduleArchetype: "resident",
+              kepribadian: "Kepribadian",
+              aktivitas: "Aktivitas",
+            },
+          ],
+    };
+    const blob = new Blob([JSON.stringify(template, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "template-cerita.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  async function onJsonFile(file: File) {
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || typeof data !== "object") throw new Error();
+      const keys = Object.keys(createForm.value) as (keyof typeof createForm.value)[];
+      const patch: Record<string, string> = {};
+      for (const k of keys) {
+        if (data[k] != null) patch[k] = String(data[k]);
+      }
+      createForm.patchValue(patch);
+      if (Array.isArray(data.initialNpcs)) {
+        customInitialNpcs.set(
+          data.initialNpcs.filter((n: any) => n && typeof n.nama === "string" && n.nama.trim()),
+        );
+      }
+      setJsonMsg(`Berhasil memuat "${file.name}".`);
+    } catch {
+      setJsonMsg("File JSON tidak valid.");
+    }
+  }
+
   function applyPreset(preset: StoryPreset) {
     createForm.patchValue({
       title: preset.title,
@@ -610,6 +664,42 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
                         </Fragment>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-y border-zinc-800 py-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mr-auto">
+                      Template JSON
+                    </span>
+                    <button
+                      type="button"
+                      onClick={downloadJsonTemplate}
+                      className="text-xs flex items-center gap-1 px-2 py-1 rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                    >
+                      <Icon name="download" className="text-[14px] w-[14px] h-[14px]" />
+                      <span>Unduh Template</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jsonFileRef.current?.click()}
+                      className="text-xs flex items-center gap-1 px-2 py-1 rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                    >
+                      <Icon name="upload" className="text-[14px] w-[14px] h-[14px]" />
+                      <span>Unggah JSON</span>
+                    </button>
+                    <input
+                      ref={jsonFileRef}
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) onJsonFile(f);
+                        e.target.value = "";
+                      }}
+                    />
+                    {jsonMsg ? (
+                      <p className="w-full text-[11px] text-zinc-400">{jsonMsg}</p>
+                    ) : null}
                   </div>
 
                   <form
