@@ -238,6 +238,10 @@ export class EngineService {
       ${JSON.stringify(this.gameState.chronicle.slice(-3), null, 2)}
       
       Player Choice: "${playerChoice}"
+${this.gameState.narrativeStyle.trim() ? `
+      GAYA NARASI KUSTOM DARI PEMAIN (WAJIB DIIKUTI untuk teks narasi & dialog):
+      ${this.gameState.narrativeStyle.trim()}
+` : ''}
 
       PEDOMAN KONSEKUENSI STATUS & PERKEMBANGAN MC:
       1. HP & KESEHATAN: Peristiwa cerita HARUS mengubah 'mc_state' secara nyata!

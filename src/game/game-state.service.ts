@@ -348,6 +348,16 @@ export class GameStateService {
     await this.saveState();
   }
 
+  narrativeStyle = (() => {
+    try { return localStorage.getItem('narrativeStyle') ?? ''; } catch { return ''; }
+  })();
+
+  setNarrativeStyle(style: string) {
+    this.narrativeStyle = style;
+    try { localStorage.setItem('narrativeStyle', style); } catch { /* ignore */ }
+    this.stateVersion.update(v => v + 1);
+  }
+
   setAiModel(model: string) {
     this.aiModel = model;
     this.saveState();
