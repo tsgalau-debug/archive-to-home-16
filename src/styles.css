@@ -159,17 +159,17 @@
   --flat-clouds: #ecf0f1;
   --flat-silver: #bdc3c7;
   --flat-concrete: #95a5a6;
-  --flat-asbestos: #7f8c8d;
+  --flat-asbestos: #b4bec2;
 }
 
 @theme {
   /* 60-30 Neutral & Structural Surfaces: Midnight Blue (#2c3e50), Wet Asphalt (#34495e), Asbestos (#7f8c8d), Concrete (#95a5a6), Silver (#bdc3c7), Clouds (#ecf0f1) */
   --color-zinc-950: #303030; /* grey app surface */
   --color-zinc-900: #2c3e50;
-  --color-zinc-800: #34495e;
+  --color-zinc-800: #4a4a4a;
   --color-zinc-700: #46607a;
-  --color-zinc-600: #62788a;
-  --color-zinc-500: #7f8c8d;
+  --color-zinc-600: #95a5a6;
+  --color-zinc-500: #b4bec2;
   --color-zinc-400: #95a5a6;
   --color-zinc-300: #bdc3c7;
   --color-zinc-200: #dfe6e9;
@@ -181,7 +181,7 @@
   --color-neutral-800: #34495e;
   --color-neutral-700: #46607a;
   --color-neutral-600: #62788a;
-  --color-neutral-500: #7f8c8d;
+  --color-neutral-500: #b4bec2;
   --color-neutral-400: #95a5a6;
   --color-neutral-300: #bdc3c7;
   --color-neutral-200: #dfe6e9;
@@ -193,7 +193,7 @@
   --color-slate-800: #34495e;
   --color-slate-700: #46607a;
   --color-slate-600: #62788a;
-  --color-slate-500: #7f8c8d;
+  --color-slate-500: #b4bec2;
   --color-slate-400: #95a5a6;
   --color-slate-300: #bdc3c7;
   --color-slate-200: #dfe6e9;
