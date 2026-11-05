@@ -523,22 +523,7 @@ export function NpcMap(_props: NpcMapProps) {
                           </div>
 
                           
-                          <div  className={['flex flex-wrap items-center gap-1.5 text-xs text-zinc-400'].join(" ")}>
-                            {npc.value.lokasi || npc.value.location ? <>
-                              <span  className={['text-emerald-400/90 font-mono text-[11px]'].join(" ")}>{npc.value.lokasi || npc.value.location}</span>
-                            </> : null}
-                            {(npc.value.lokasi || npc.value.location) && (npc.value.aktivitas || npc.value.activity) ? <>
-                              <span  aria-hidden="true" className={['text-zinc-700'].join(" ")}>·</span>
-                            </> : null}
-                            {npc.value.aktivitas || npc.value.activity ? <>
-                              <span>{npc.value.aktivitas || npc.value.activity}</span>
-                            </> : null}
-                            {(npc.value.aktivitas || npc.value.activity) === 'Berada sendirian setelah ditinggalkan.' ? <>
-                              <span  className={['text-[10px] font-mono text-amber-400/90'].join(" ")}>[Terkoreksi Topologi]</span>
-                            </> : <>{npc.value._fromSchedule ? <>
-                              <span  className={['text-[10px] font-mono text-zinc-500'].join(" ")}>[Jadwal]</span>
-                            </> : null}</>}
-                          </div>
+                          
 
                           
                           {npc.value.deskripsiFisik ? <>

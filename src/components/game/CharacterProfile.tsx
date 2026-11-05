@@ -989,7 +989,7 @@ export function CharacterProfile({
                       </div>
                     </div>
 
-                    {npc.faction || npc.location || npc.mood ? (
+                    {npc.faction || npc.mood ? (
                       <>
                         <div
                           className={[
@@ -1011,7 +1011,7 @@ export function CharacterProfile({
                           ) : (
                             <></>
                           )}
-                          {npc.faction && npc.location ? (
+                          {false ? (
                             <>
                               <span
                                 aria-hidden="true"
@@ -1025,14 +1025,14 @@ export function CharacterProfile({
                           ) : (
                             <></>
                           )}
-                          {npc.location ? (
+                          {false ? (
                             <>
                               <span>{npc.location}</span>
                             </>
                           ) : (
                             <></>
                           )}
-                          {(npc.faction || npc.location) && npc.mood ? (
+                          {npc.faction && npc.mood ? (
                             <>
                               <span
                                 aria-hidden="true"
