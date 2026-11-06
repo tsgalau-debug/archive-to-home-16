@@ -413,7 +413,7 @@ export function Story() {
                                           >
                                             ·
                                           </span>
-                                          <span className="text-zinc-400 italic font-normal story-prose">
+                                          <span className="text-zinc-200 italic font-normal story-prose">
                                             {block.action}
                                           </span>
                                         </>
@@ -424,7 +424,7 @@ export function Story() {
 
                                 {block.narration ? (
                                   <>
-                                    <div className="text-zinc-200 whitespace-pre-wrap story-prose">
+                                    <div className="text-zinc-50 whitespace-pre-wrap story-prose">
                                       {block.narration}
                                     </div>
                                   </>
@@ -432,7 +432,7 @@ export function Story() {
 
                                 {block.dialogue && block.dialogue !== "..." ? (
                                   <>
-                                    <blockquote className="pl-3 border-l border-emerald-500/60 text-emerald-100/90 italic story-prose">
+                                    <blockquote className="pl-3 border-l border-zinc-400/50 text-zinc-50 italic story-prose">
                                       "{block.dialogue}"
                                     </blockquote>
                                   </>
@@ -445,7 +445,7 @@ export function Story() {
                     </>
                   ) : (
                     <>
-                      <div className="text-zinc-200 whitespace-pre-wrap story-prose">
+                      <div className="text-zinc-50 whitespace-pre-wrap story-prose">
                         {entry.narrative}
                       </div>
                     </>
