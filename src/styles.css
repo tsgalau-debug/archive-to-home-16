@@ -387,8 +387,8 @@ body {
   line-height: 1.7;
   text-align: left;
   text-justify: inter-word;
-  hyphens: auto;
-  -webkit-hyphens: auto;
+  hyphens: manual;
+  -webkit-hyphens: manual;
   text-wrap: pretty;
   @media (min-width: 640px) {
     font-size: 15px;
