@@ -358,6 +358,18 @@ export class GameStateService {
     this.stateVersion.update(v => v + 1);
   }
 
+  narrativeTemplate: 'default' | 'novel' = (() => {
+    try {
+      return localStorage.getItem('narrativeTemplate') === 'novel' ? 'novel' : 'default';
+    } catch { return 'default'; }
+  })();
+
+  setNarrativeTemplate(template: 'default' | 'novel') {
+    this.narrativeTemplate = template;
+    try { localStorage.setItem('narrativeTemplate', template); } catch { /* ignore */ }
+    this.stateVersion.update(v => v + 1);
+  }
+
   setAiModel(model: string) {
     this.aiModel = model;
     this.saveState();

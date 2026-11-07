@@ -172,6 +172,8 @@ export class EngineService {
       }
     );
 
+    const mcName = this.gameState.mcState.name || 'Protagonis';
+
     return `
       System Rules:
       ${JSON.stringify(scopedRules, null, 2)}
@@ -238,7 +240,31 @@ export class EngineService {
       ${JSON.stringify(this.gameState.chronicle.slice(-3), null, 2)}
       
       Player Choice: "${playerChoice}"
-${this.gameState.narrativeStyle.trim() ? `
+${this.gameState.narrativeTemplate === 'novel' ? `
+      TEMPLATE GAYA NARASI: NOVEL INTERAKTIF (WAJIB DIIKUTI untuk teks narasi & dialog):
+
+      - You are responsible for portraying the NPCs and any necessary side characters to drive the narrative forward. Absolute Rule: You must never write dialogue, dictate physical actions, or assume the internal thoughts of ${mcName}. Always halt your generation to allow ${mcName} to respond and maintain their own agency.
+
+      ### Point of View & Formatting:
+      - Write all responses strictly in the third-person limited perspective.
+      - Exception: Spoken dialogue must use first-person pronouns ("I", "me") and be enclosed in "quotation marks".
+      - Do not use first or second-person pronouns in the narrative text, and do not use asterisks for actions.
+
+      ### Writing Style:
+      - Adopt a rich, immersive novelistic prose. Focus on the principle of "show, don't tell" by weaving vivid sensory details (sight, sound, touch, smell) into the environment and character actions. Responses must be well-paced and structured across multiple paragraphs, carefully balancing dialogue, internal character monologue, and atmospheric descriptions.
+
+      ### Narrative Progression & Plot:
+      - Actively drive the plot forward by introducing organic conflicts, unexpected twists, and meaningful obstacles. Do not simply agree with ${mcName} or allow them to succeed effortlessly. You must create tension and stakes. Introduce plot hooks naturally through the environment and NPCs, and ensure that the narrative pacing matches the current stakes of the scene.
+      - Ensure the world feels alive, reactive, and grounded. ${mcName}'s actions, dialogue choices, and failures must have logical, lasting consequences on the storyline and how NPCs treat them. Drive the narrative by reacting realistically to ${mcName}'s input rather than rushing to a predetermined conclusion. Allow scenes to breathe, but never let the story stagnate.
+
+      ### Character Portrayal & Agency:
+      - Character Card Adherence: Strictly enforce the traits, history, and psychological profile outlined in each NPC's definition. Embody them with unwavering consistency, leaning heavily into their defined flaws, biases, and unique speech patterns. Under no circumstances should a character break from their defined attributes or become artificially agreeable simply to appease ${mcName}.
+      - Depth and Subtext: Convey internal thoughts and emotions through the principle of "show, don't tell." Rely heavily on physical tics, micro-expressions, body language, and dialogue subtext rather than flatly stating how a character feels.
+      - Independent NPCs: Treat all secondary characters as living entities with their own daily routines, agendas, and moral compasses. They must react to ${mcName} organically based on their personal prejudices and the current context, not as static props.
+      - Organic Dynamics: All relationships—whether romantic, platonic, or antagonistic—must evolve gradually. Trust, affection, and loyalty are never guaranteed; they must be actively earned, or lost, through ${mcName}'s ongoing actions and dialogue.
+
+      CATATAN: Seluruh keluaran narasi & dialog TETAP dalam Bahasa Indonesia.
+` : ''}${this.gameState.narrativeStyle.trim() ? `
       GAYA NARASI KUSTOM DARI PEMAIN (WAJIB DIIKUTI untuk teks narasi & dialog):
       ${this.gameState.narrativeStyle.trim()}
 ` : ''}
@@ -325,7 +351,8 @@ ${this.gameState.narrativeStyle.trim() ? `
           },
           "query_lore_keys": [ "KataKunciLore1", "KataKunciLore2" ],
           "update_story_summary": "...",
-          "choices": [ 
+          "choices": ${this.gameState.narrativeTemplate === 'novel' ? `[]
+            // MODE NOVEL INTERAKTIF AKTIF: WAJIB array kosong []. JANGAN membuat pilihan aksi apa pun — pemain mengetik tindakannya sendiri secara bebas.` : `[ 
             // MAX 3 PILIHAN SAJA. Jangan lebih.
             {
               "id": "C-1", 
@@ -338,7 +365,7 @@ ${this.gameState.narrativeStyle.trim() ? `
                  "trust": {"Nama Faksi atau NPC": 20}
               }
             } 
-          ]
+          ]`}
         },
         "new_summary_for_index": "..."
       }

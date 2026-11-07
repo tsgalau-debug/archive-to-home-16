@@ -408,6 +408,35 @@ export function SystemModal({
                     </div>
                     <div className="border-t border-zinc-800 pt-4">
                       <label
+                        htmlFor="narrative-template"
+                        className="text-[11px] uppercase tracking-widest font-bold text-zinc-400 mb-2 block"
+                      >
+                        Template Gaya Narasi
+                      </label>
+                      <select
+                        id="narrative-template"
+                        value={gameState.narrativeTemplate}
+                        onChange={(event) => {
+                          gameState.setNarrativeTemplate(
+                            event.target.value === "novel" ? "novel" : "default",
+                          );
+                        }}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-200 text-sm focus:outline-none focus:border-emerald-500 font-mono tracking-tight appearance-none"
+                      >
+                        <option value="default">
+                          Bawaan (RPG + Pilihan Aksi)
+                        </option>
+                        <option value="novel">
+                          Novel Interaktif (Tanpa Pilihan Aksi)
+                        </option>
+                      </select>
+                      <p className="text-[10px] text-zinc-400 mt-2 leading-relaxed">
+                        Novel Interaktif: prosa orang ketiga ala novel, tanpa
+                        tombol pilihan aksi — Anda mengetik tindakan sendiri.
+                      </p>
+                    </div>
+                    <div className="border-t border-zinc-800 pt-4">
+                      <label
                         htmlFor="narrative-style"
                         className="text-[11px] uppercase tracking-widest font-bold text-zinc-400 mb-2 block"
                       >

@@ -505,7 +505,7 @@ export function Story() {
         ) : (
           <>
             {" "}
-            {latestChoices.length > 0 && !engine.isProcessing() ? (
+            {(latestChoices.length > 0 || gameState.narrativeTemplate === "novel") && !engine.isProcessing() ? (
               <div
                 className={[
                   "grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out",
@@ -516,6 +516,7 @@ export function Story() {
               >
                 <div className="overflow-hidden min-h-0">
                 <div className="max-w-5xl w-full mx-auto space-y-2">
+                  {latestChoices.length > 0 ? (
                   <div className="divide-y divide-zinc-800/60 border-b border-zinc-800/60">
                     {latestChoices.map((choice, idx) => {
                       return (
@@ -535,6 +536,7 @@ export function Story() {
                       );
                     })}
                   </div>
+                  ) : null}
 
                   <div className="flex items-center gap-2.5 pt-0.5">
                     <span className="font-mono text-[11px] text-zinc-500 shrink-0">
