@@ -516,6 +516,12 @@ ${this.gameState.narrativeTemplate === 'novel' ? `
         ];
       }
 
+      // Novel Interaktif mode: the player always types their own action.
+      if (this.gameState.narrativeTemplate === 'novel') {
+        entry.choices = [];
+        validChoiceRatio = 1;
+      }
+
       // Compute grounding & structural quality score in [0, 1]
       const hasNarrative = Boolean(
         (entry.narrative && entry.narrative.trim().length > 20) ||

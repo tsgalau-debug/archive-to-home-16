@@ -70,7 +70,10 @@ export function Story() {
       }
     }
   });
-  const latestChoices = gameState.chronicle[length - 1]?.choices ?? [];
+  const latestChoices =
+    gameState.narrativeTemplate === "novel"
+      ? []
+      : (gameState.chronicle[length - 1]?.choices ?? []);
   const getQuestKeys = () => Object.keys(gameState.quests || {});
   const getActiveQuestCount = () =>
     Object.values(gameState.quests || {}).filter((q) => q.status === "active")
