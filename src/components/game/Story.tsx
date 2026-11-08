@@ -19,7 +19,13 @@ export function Story() {
   const lastScrollTop = useRef(0);
   const storyId = gameState.activeStoryId();
   const scrollKey = `storyScroll:${storyId}`;
-  const restoredFor = useRef<string | null>(null);
+  const activeTab = gameState.activeTab();
+  const needsRestore = useRef(true);
+  const sawProcessing = useRef(false);
+  useEffect(() => {
+    // re-entering the story tab or switching story: bring back the saved position
+    if (activeTab === "story") needsRestore.current = true;
+  }, [activeTab, storyId]);
   const checkActions = (fromScroll: boolean) => {
     const node = scrollContainer.current;
     if (!node) return;
@@ -50,7 +56,11 @@ export function Story() {
       previous.current.length !== length ||
       previous.current.processing !== processing
     ) {
-      const grew = length > previous.current.length && previous.current.length > 0;
+      if (processing) sawProcessing.current = true;
+      // only a scene produced by a turn counts as "new"; loading a saved story does not
+      const grew =
+        length > previous.current.length && previous.current.length > 0 && sawProcessing.current;
+      if (grew && !processing) sawProcessing.current = false;
       previous.current = { length, processing };
       const node = scrollContainer.current;
       if (!node) return;
@@ -68,17 +78,38 @@ export function Story() {
         });
       } else if (processing) {
         node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
-      } else if (length > 0 && previous.current.length === length && !grew) {
-        // initial load / done processing without a new scene: restore saved position
-        if (restoredFor.current !== storyId) {
-          restoredFor.current = storyId;
-          const saved = Number(sessionStorage.getItem(scrollKey) || 0);
-          if (saved > 0) {
-            node.scrollTop = saved;
-            lastScrollTop.current = saved;
-          }
-        }
       }
+    }
+    if (needsRestore.current && activeTab === "story" && length > 0 && !processing) {
+      const node = scrollContainer.current;
+      if (!node || node.clientHeight === 0) return;
+      needsRestore.current = false;
+      const saved = Number(localStorage.getItem(scrollKey) || 0);
+      if (saved <= 0) return;
+      // content (fonts, long scenes) may still be laying out: keep re-applying
+      // until the height has settled, unless the reader starts scrolling first
+      let frames = 0;
+      let stable = 0;
+      let lastHeight = -1;
+      let userMoved = false;
+      const stop = () => (userMoved = true);
+      node.addEventListener("wheel", stop, { once: true, passive: true });
+      node.addEventListener("touchstart", stop, { once: true, passive: true });
+      const apply = () => {
+        if (userMoved) return;
+        if (Math.abs(node.scrollTop - saved) > 1) node.scrollTop = saved;
+        lastScrollTop.current = node.scrollTop;
+        stable = node.scrollHeight === lastHeight ? stable + 1 : 0;
+        lastHeight = node.scrollHeight;
+        if (frames++ < 120 && stable < 20) {
+          requestAnimationFrame(apply);
+        } else {
+          node.removeEventListener("wheel", stop);
+          node.removeEventListener("touchstart", stop);
+          checkActions(false);
+        }
+      };
+      apply();
     }
   });
   const latestChoices =
@@ -360,9 +391,10 @@ export function Story() {
         onScroll={() => {
           checkActions(true);
           const node = scrollContainer.current;
-          if (node) sessionStorage.setItem(scrollKey, String(node.scrollTop));
+          if (node && node.clientHeight > 0 && !needsRestore.current)
+            localStorage.setItem(scrollKey, String(Math.round(node.scrollTop)));
         }}
-        className="relative flex-1 overflow-y-auto px-6 sm:px-10 py-4"
+        className="relative flex-1 overflow-y-auto [overflow-anchor:none] px-6 sm:px-10 py-4"
       >
         <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
           {gameState.chronicle.map((entry, turnIdx) => {
