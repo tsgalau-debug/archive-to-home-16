@@ -17,6 +17,9 @@ export function Story() {
   const length = gameState.chronicle.length;
   const [showActions, setShowActions] = useState(false);
   const lastScrollTop = useRef(0);
+  const storyId = gameState.activeStoryId();
+  const scrollKey = `storyScroll:${storyId}`;
+  const restoredFor = useRef<string | null>(null);
   const checkActions = (fromScroll: boolean) => {
     const node = scrollContainer.current;
     if (!node) return;
@@ -66,7 +69,15 @@ export function Story() {
       } else if (processing) {
         node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
       } else if (length > 0 && previous.current.length === length && !grew) {
-        // initial load / done processing without a new scene: keep position
+        // initial load / done processing without a new scene: restore saved position
+        if (restoredFor.current !== storyId) {
+          restoredFor.current = storyId;
+          const saved = Number(sessionStorage.getItem(scrollKey) || 0);
+          if (saved > 0) {
+            node.scrollTop = saved;
+            lastScrollTop.current = saved;
+          }
+        }
       }
     }
   });
@@ -346,7 +357,11 @@ export function Story() {
 
       <div
         ref={scrollContainer}
-        onScroll={() => checkActions(true)}
+        onScroll={() => {
+          checkActions(true);
+          const node = scrollContainer.current;
+          if (node) sessionStorage.setItem(scrollKey, String(node.scrollTop));
+        }}
         className="relative flex-1 overflow-y-auto px-6 sm:px-10 py-4"
       >
         <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
