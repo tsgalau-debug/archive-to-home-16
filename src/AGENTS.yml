@@ -15,14 +15,14 @@ local_contracts:
   - "Keep browser-only game dependencies behind the route's ClientOnly and lazy-loading boundary."
   - "Keep imports valid across the TanStack Start client/server module graph."
   - "Generated files under src/generated and src/routeTree.gen.ts are outputs; update their source, not generated declarations."
-  - "For server modules, follow the Worker-runtime and request-validation requirements in ../reference/system-paths.yml."
+  - "For server modules, follow the Node.js server-runtime and request-validation requirements in ../reference/system-paths.yml."
 work_guidance:
   - "Follow nearby code patterns and preserve the existing signal/inject adapter for the ported engine."
   - "Keep app styling in src/styles.css and use current semantic tokens; consult design memory for user-selected values."
   - "Keep route definitions file-based and create the route file in the same change as any new route link."
 verification:
   - "Run focused tests under src/test or src/game-tests for changed behavior."
-  - "Run bunx vitest run when practical and check the preview's latest build signal."
+  - "Run npm test (npx vitest run) and npm run build when practical."
 child_graph_index:
   - path: "game/AGENTS.yml"
     scope: "Client game engine, state, RAG, and browser persistence."

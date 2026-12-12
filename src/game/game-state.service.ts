@@ -425,7 +425,11 @@ export class GameStateService {
       }
 
       this.activeStoryId.set(storyId);
-      globalThis.localStorage?.setItem('guardian_active_story_id', storyId);
+      try {
+        globalThis.localStorage?.setItem('guardian_active_story_id', storyId);
+      } catch {
+        /* ignore storage restrictions */
+      }
 
       targetMeta.lastPlayedAt = Date.now();
       await this.db.stories.put(targetMeta);
@@ -637,23 +641,30 @@ export class GameStateService {
   queueStoryAction(actionText: string) {
     this.pendingStoryAction = actionText;
     this.activeTab.set('story');
+    this.stateVersion.update(v => v + 1);
   }
 
   restoreHp(amount: number) {
+    if (!Number.isFinite(amount)) return;
     if (!this.mcState.stats) this.mcState.stats = { hp: 85, maxHp: 100, sp: 42, maxSp: 50 };
-    const currentHp = Number(this.mcState.stats['hp']) || 85;
-    const maxHp = Number(this.mcState.stats['maxHp']) || 100;
-    this.mcState.stats['hp'] = Math.min(maxHp, currentHp + amount);
+    const rawHp = Number(this.mcState.stats['hp']);
+    const currentHp = Number.isFinite(rawHp) ? rawHp : 85;
+    const rawMaxHp = Number(this.mcState.stats['maxHp']);
+    const maxHp = Number.isFinite(rawMaxHp) && rawMaxHp > 0 ? rawMaxHp : 100;
+    this.mcState.stats['hp'] = Math.max(0, Math.min(maxHp, currentHp + amount));
     this.mcState = { ...this.mcState };
     this.stateVersion.update(v => v + 1);
     this.saveState();
   }
 
   restoreSp(amount: number) {
+    if (!Number.isFinite(amount)) return;
     if (!this.mcState.stats) this.mcState.stats = { hp: 85, maxHp: 100, sp: 42, maxSp: 50 };
-    const currentSp = Number(this.mcState.stats['sp']) || 42;
-    const maxSp = Number(this.mcState.stats['maxSp']) || 50;
-    this.mcState.stats['sp'] = Math.min(maxSp, currentSp + amount);
+    const rawSp = Number(this.mcState.stats['sp']);
+    const currentSp = Number.isFinite(rawSp) ? rawSp : 42;
+    const rawMaxSp = Number(this.mcState.stats['maxSp']);
+    const maxSp = Number.isFinite(rawMaxSp) && rawMaxSp > 0 ? rawMaxSp : 50;
+    this.mcState.stats['sp'] = Math.max(0, Math.min(maxSp, currentSp + amount));
     this.mcState = { ...this.mcState };
     this.stateVersion.update(v => v + 1);
     this.saveState();
@@ -841,9 +852,11 @@ export class GameStateService {
   }
 
   updateQuests(updates?: Record<string, QuestState>) {
-    if (!updates) return;
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) return;
     for (const questId of Object.keys(updates)) {
-      this.quests[questId] = { ...(this.quests[questId] || {} as any), ...updates[questId] };
+      const q = updates[questId];
+      if (!q || typeof q !== 'object') continue;
+      this.quests[questId] = { ...(this.quests[questId] || {} as any), ...q };
     }
     this.stateVersion.update(v => v + 1);
     this.saveState();

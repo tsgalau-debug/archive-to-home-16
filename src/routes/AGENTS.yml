@@ -9,12 +9,12 @@ connected_system_paths:
   - "router.tsx and generated routeTree.gen.ts derive routes from this directory."
   - "GET / renders the client-only game; POST /api/turn is called by EngineService."
   - "POST /api/embed is called by the RAG embedding worker."
-  - "API handlers use @lovable.dev/ai-gateway and ../server-lib/turn-helpers.ts."
+  - "API handlers use ../server-lib/gemini-client.ts (@google/genai), @lovable.dev/ai-gateway fallback, and ../server-lib/turn-helpers.ts."
 local_contracts:
   - "Use TanStack file-based routing; do not introduce another router or edit routeTree.gen.ts manually."
   - "Every content route owns unique title, description, og:title, og:description, og:type, and twitter:card metadata."
   - "Treat POST handlers as externally callable: validate JSON with Zod, cap payload sizes, handle invalid input, and avoid returning private data."
-  - "Use the Worker-compatible TanStack server-route pattern; do not use Node-only APIs or expose credentials."
+  - "Keep server-route handlers compatible with the Node.js Nitro server entry; never expose GEMINI_API_KEY or other credentials."
   - "Keep the client-only lazy boundary for the game engine and its IndexedDB, Worker, and WASM requirements."
 work_guidance:
   - "Create each referenced route in the same change as links or navigation that target it."

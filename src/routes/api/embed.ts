@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { getGeminiClient } from "@/server-lib/gemini-client";
 import {
   embedState,
   getCachedEmbedding,
@@ -8,10 +9,16 @@ import {
   textToVector,
 } from "@/server-lib/turn-helpers";
 
-const Body = z.object({
-  text: z.string().max(50_000).optional(),
-  texts: z.array(z.string().max(50_000)).max(256).optional(),
-});
+const NonEmptyText = z.string().trim().min(1).max(50_000);
+
+const Body = z
+  .object({
+    text: NonEmptyText.optional(),
+    texts: z.array(NonEmptyText).min(1).max(256).optional(),
+  })
+  .refine((v) => v.text !== undefined || v.texts !== undefined, {
+    message: 'Missing parameter "text" or "texts"',
+  });
 
 function degraded(text?: string, texts?: string[]) {
   if (texts) {
@@ -33,27 +40,55 @@ export const Route = createFileRoute("/api/embed")({
     handlers: {
       POST: async ({ request }) => {
         const parsed = Body.safeParse(await request.json().catch(() => null));
-        const text = parsed.success && parsed.data.text ? parsed.data.text : undefined;
-        const texts = parsed.success ? parsed.data.texts : undefined;
-        if (!text && !texts) {
-          return Response.json({ error: 'Missing parameter "text" or "texts"' }, { status: 400 });
+        if (!parsed.success) {
+          return Response.json({ error: 'Missing or invalid parameter "text" or "texts"' }, { status: 400 });
         }
+        const text = parsed.data.text;
+        const texts = parsed.data.texts;
         if (Date.now() < embedState.cooldownUntil) return degraded(text, texts);
 
+        const ai = getGeminiClient();
+        const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
+        if (!ai && !lovableKey) {
+          return Response.json(
+            {
+              error:
+                "GEMINI_API_KEY is not configured. Please check the attached API key in Settings > Secrets.",
+            },
+            { status: 500 },
+          );
+        }
+
         const list = texts ?? [text as string];
-        const missing = list.filter((t) => !getCachedEmbedding(t));
+        const missing = Array.from(new Set(list.filter((t) => !getCachedEmbedding(t))));
         try {
           if (missing.length > 0) {
-            const { generateEmbeddings } = await import("@lovable.dev/ai-gateway");
-            const res = await generateEmbeddings({
-              model: "google/gemini-embedding-2",
-              input: missing,
-              dimensions: 768,
-            });
-            for (const row of res.data ?? []) {
-              const vals = row.embedding;
-              if (Array.isArray(vals) && vals.length > 0) {
-                setCachedEmbedding(missing[row.index] ?? "", vals as number[]);
+            if (ai) {
+              const result = await ai.models.embedContent({
+                model: "gemini-embedding-2",
+                contents: missing,
+                config: { outputDimensionality: 768 },
+              });
+              (result.embeddings ?? []).forEach((row, idx) => {
+                const key = missing[idx];
+                const vals = row.values;
+                if (key && Array.isArray(vals) && vals.length > 0) {
+                  setCachedEmbedding(key, vals);
+                }
+              });
+            } else if (lovableKey) {
+              const { generateEmbeddings } = await import("@lovable.dev/ai-gateway");
+              const res = await generateEmbeddings({
+                model: "google/gemini-embedding-2",
+                input: missing,
+                dimensions: 768,
+              });
+              for (const row of res.data ?? []) {
+                const key = missing[row.index];
+                const vals = row.embedding;
+                if (key && Array.isArray(vals) && vals.length > 0) {
+                  setCachedEmbedding(key, vals as number[]);
+                }
               }
             }
           }
@@ -67,7 +102,10 @@ export const Route = createFileRoute("/api/embed")({
         } catch (err) {
           const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
           embedState.cooldownUntil = Date.now() + parseQuotaCooldownMs(msg);
-          return degraded(text, texts);
+          return Response.json(
+            { error: msg, quotaCooldownUntil: embedState.cooldownUntil },
+            { status: msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") ? 429 : 500 },
+          );
         }
       },
     },

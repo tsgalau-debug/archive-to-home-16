@@ -1,0 +1,8 @@
+{
+  "name": "Guardian Engine",
+  "description": "Interactive AI story simulation with agentic RAG memory, NPC worlds, timelines and topological state sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

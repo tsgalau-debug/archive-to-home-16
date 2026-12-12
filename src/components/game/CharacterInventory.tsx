@@ -618,7 +618,7 @@ export function CharacterInventory({
                                     ]
                                       .filter(Boolean)
                                       .join(" ")}
-                                    name="{{ info.icon }}"
+                                    name={info.icon}
                                   />
 
                                   <div

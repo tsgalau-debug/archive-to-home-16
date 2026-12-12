@@ -8,18 +8,24 @@ import {buildScopedKnowledgeGraphForPrompt} from './game-state/mc-progression-re
 
 export class EngineService {
   isProcessing = signal(false);
+  lastError = signal<string | null>(null);
   gameState = inject(GameStateService);
   loreEngine = inject(LoreEngineService);
   chronosEngine = inject(ChronosEngineService);
 
   async processTurn(playerChoice: string) {
+    const cleanedChoice = (playerChoice ?? '').trim();
+    if (this.isProcessing() || !cleanedChoice) return;
+
+    const targetStoryId = this.gameState.activeStoryId();
     this.isProcessing.set(true);
-    this.gameState.addLog('Player choice: ' + playerChoice);
+    this.lastError.set(null);
+    this.gameState.addLog('Player choice: ' + cleanedChoice);
     
     let llmAccepted = false;
     let startTime = 0;
     try {
-      const prompt = await this.buildPrompt(playerChoice);
+      const prompt = await this.buildPrompt(cleanedChoice);
       startTime = performance.now();
 
       const res = await fetch('/api/turn', {
@@ -32,16 +38,21 @@ export class EngineService {
         }),
       });
 
+      const data = (await res.json().catch(() => null)) as { text?: string; error?: string } | null;
+
       if (!res.ok) {
-        throw new Error(`Server returned status ${res.status}`);
+        throw new Error(data?.error || `Server returned status ${res.status}`);
       }
 
-      const data = (await res.json()) as { text?: string; error?: string };
-      if (data.error) {
+      if (data?.error) {
         throw new Error(data.error);
       }
 
-      const text = data.text || '';
+      if (this.gameState.activeStoryId() !== targetStoryId) {
+        return;
+      }
+
+      const text = data?.text || '';
       const evalOutcome = this.handleResponse(text);
       llmAccepted = evalOutcome.llmAccepted;
       
@@ -51,13 +62,13 @@ export class EngineService {
       
       void this.loreEngine.refreshDynamicContext();
     } catch (error: unknown) {
-      if (!llmAccepted) {
+      if (!llmAccepted && this.gameState.activeStoryId() === targetStoryId) {
         void this.loreEngine.reportOutcome(false, false, performance.now() - startTime);
         this.handleResponse('');
       }
-      if (error instanceof Error) {
-        this.gameState.addLog('Error: ' + error.message);
-      }
+      const message = error instanceof Error ? error.message : String(error);
+      this.lastError.set(message);
+      this.gameState.addLog('Error: ' + message);
     } finally {
       this.isProcessing.set(false);
     }
@@ -380,17 +391,28 @@ ${this.gameState.narrativeTemplate === 'novel' ? `
     groundingScore: number;
   } {
     const jsonMatch = /```(?:json)?\s*(\{[\s\S]*?\})\s*```/i.exec(text);
+    const greedyJsonMatch = /```(?:json)?\s*(\{[\s\S]*\})\s*```/i.exec(text);
     let monologue = text;
     let jsonOutput: { new_full_chronicle_entry?: ChronicleEntry } | null = null;
 
     if (jsonMatch) {
-      monologue = text.replace(jsonMatch[0], '').trim();
       try {
         jsonOutput = JSON.parse(jsonMatch[1]!);
+        monologue = text.replace(jsonMatch[0], '').trim();
       } catch (error) {
-        console.error('Failed to parse JSON', error);
+        if (greedyJsonMatch && greedyJsonMatch[1] !== jsonMatch[1]) {
+          try {
+            jsonOutput = JSON.parse(greedyJsonMatch[1]!);
+            monologue = text.replace(greedyJsonMatch[0], '').trim();
+          } catch {
+            console.error('Failed to parse JSON', error);
+          }
+        } else {
+          console.error('Failed to parse JSON', error);
+        }
       }
-    } else {
+    }
+    if (!jsonOutput) {
       // Fallback: try to find anything that looks like a JSON object
       const fallbackMatch = /(\{[\s\S]*\})/.exec(text);
       if (fallbackMatch) {
@@ -450,10 +472,28 @@ ${this.gameState.narrativeTemplate === 'novel' ? `
 
     if (jsonOutput?.new_full_chronicle_entry) {
       const entry = jsonOutput.new_full_chronicle_entry;
+      if (Array.isArray(entry.narrative_blocks)) {
+        entry.narrative_blocks = entry.narrative_blocks
+          .filter((b): b is NonNullable<typeof b> => Boolean(b && typeof b === 'object'))
+          .map(b => ({
+            name: typeof b.name === 'string' ? b.name : '',
+            narration: typeof b.narration === 'string' ? b.narration : '',
+            dialogue: typeof b.dialogue === 'string' ? b.dialogue : '',
+            action: typeof b.action === 'string' ? b.action : ''
+          }));
+      }
 
       if (Array.isArray(entry.choices) && entry.choices.length > 0) {
-        const totalRawChoices = entry.choices.length;
-        const scored = this.loreEngine.scoreChoices(entry.choices);
+        const sanitizedChoices = entry.choices
+          .filter((c): c is NonNullable<typeof c> => Boolean(c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim().length > 0))
+          .map((c, idx) => ({
+            ...c,
+            id: typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `C-${idx + 1}`,
+            text: c.text.trim(),
+            weight: typeof c.weight === 'number' && Number.isFinite(c.weight) ? c.weight : 0.7
+          }));
+        const totalRawChoices = Math.max(entry.choices.length, sanitizedChoices.length);
+        const scored = this.loreEngine.scoreChoices(sanitizedChoices);
         const validScored = scored.filter(s => s.isValid);
         validChoiceRatio = totalRawChoices > 0 ? validScored.length / totalRawChoices : 0;
 

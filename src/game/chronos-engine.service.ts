@@ -22,13 +22,16 @@ export class ChronosEngineService {
   // Time format: "HH:MM"
   public parseTime(timeStr: string): number {
     if (!timeStr) return 0;
-    const [h, m] = timeStr.split(':').map(Number);
-    return (h ?? 0) * 60 + (m ?? 0);
+    const parts = timeStr.split(':').map(Number);
+    const h = Number.isFinite(parts[0]) ? parts[0]! : 0;
+    const m = Number.isFinite(parts[1]) ? parts[1]! : 0;
+    return h * 60 + m;
   }
 
   private formatTime(minutes: number): string {
-    const h = Math.floor(minutes / 60) % 24;
-    const m = minutes % 60;
+    const safe = Number.isFinite(minutes) ? ((minutes % (24 * 60)) + 24 * 60) % (24 * 60) : 8 * 60;
+    const h = Math.floor(safe / 60) % 24;
+    const m = Math.floor(safe % 60);
     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
   }
 
@@ -148,15 +151,17 @@ export class ChronosEngineService {
     }
   ) {
     if (!this.gameState.mcState.time) return;
+    const safeMinutes = Number.isFinite(minutes) ? Math.max(0, Math.round(minutes)) : 0;
 
     const currentMins = this.parseTime(this.gameState.mcState.time);
     const currentHour = Math.floor(currentMins / 60) % 24;
-    let nextMins = currentMins + minutes;
+    let nextMins = currentMins + safeMinutes;
     
-    // Day rollover
+    // Day rollover (supports multi-day jumps)
     if (nextMins >= 24 * 60) {
+      const daysElapsed = Math.floor(nextMins / (24 * 60));
       if (this.gameState.mcState.day) {
-        this.gameState.mcState.day += 1;
+        this.gameState.mcState.day += daysElapsed;
       }
       nextMins = nextMins % (24 * 60);
     }

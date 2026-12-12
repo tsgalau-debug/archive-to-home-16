@@ -50,15 +50,29 @@ function useLocalForm<T extends Record<string, string>>(
   };
 }
 
+const MODAL_PANELS: Array<{ id: Exclude<ActiveModalType, "none">; label: string; icon: string }> = [
+  { id: "settings", label: "Pengaturan", icon: "tune" },
+  { id: "quests", label: "Misi", icon: "flag" },
+  { id: "factions", label: "Faksi", icon: "groups" },
+  { id: "lore", label: "Lore RAG", icon: "auto_awesome" },
+  { id: "history", label: "Riwayat", icon: "history" },
+  { id: "graph", label: "Grafik", icon: "hub" },
+  { id: "timeline", label: "Timeline", icon: "call_split" },
+  { id: "homology", label: "Topologi", icon: "blur_on" },
+];
+
 export function SystemModal({
   activeModal,
   onClose,
+  onSelectModal,
 }: {
   activeModal: ActiveModalType;
   onClose: () => void;
+  onSelectModal?: (next: ActiveModalType) => void;
 }) {
   const gameState = useGameState();
   const loreEngine = useLoreEngine();
+  gameState.stateVersion();
 
   const [npcFilter, setFilter] = useState<"all" | "local" | "rolling">("all");
   const actionFeedback = useLocalSignal<string | null>(null);
@@ -69,6 +83,15 @@ export function SystemModal({
     },
     [],
   );
+
+  useEffect(() => {
+    if (activeModal === "none") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeModal, onClose]);
 
   function closeModal(): void {
     onClose();
@@ -344,6 +367,27 @@ export function SystemModal({
                 </button>
               </div>
 
+              {onSelectModal ? (
+                <div className="px-3 py-1.5 border-b border-zinc-800/80 bg-zinc-950/80 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+                  {MODAL_PANELS.map((panel) => (
+                    <button
+                      key={panel.id}
+                      type="button"
+                      onClick={() => onSelectModal(panel.id)}
+                      className={[
+                        "px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap flex items-center gap-1.5 transition-colors shrink-0",
+                        activeModal === panel.id
+                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60 border border-transparent",
+                      ].join(" ")}
+                    >
+                      <Icon name={panel.icon} className="text-[13px] w-[13px] h-[13px]" />
+                      <span>{panel.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
               {activeModal === "settings" ? (
                 <>
                   <div
@@ -376,6 +420,9 @@ export function SystemModal({
                           .filter(Boolean)
                           .join(" ")}
                       >
+                        <option value="gemini-4-hydrogen">
+                          Gemini 4 Hydrogen (Seimbang & Cepat — Rekomendasi)
+                        </option>
                         <option value="gemini-3.5-flash-lite">
                           Gemini 3.5 Flash-Lite (15 RPM · 500 RPD — Default
                           Hemat Kuota)
@@ -445,7 +492,7 @@ export function SystemModal({
                       <textarea
                         id="narrative-style"
                         rows={6}
-                        defaultValue={gameState.narrativeStyle}
+                        value={gameState.narrativeStyle}
                         onChange={(e) => gameState.setNarrativeStyle(e.target.value)}
                         className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-200 text-sm focus:outline-none focus:border-emerald-500 resize-y leading-relaxed"
                       />

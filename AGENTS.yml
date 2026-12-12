@@ -16,8 +16,8 @@ ui_layout_and_hierarchy: >-
   reference/ui-layout.yml and project design memory for binding visual details.
 connected_system_paths:
   - "src/routes/index.tsx -> lazy GameApp -> src/components/game/* -> src/game/react.ts -> engine services."
-  - "src/game/engine.service.ts -> POST /api/turn -> Lovable AI Gateway."
-  - "RAG worker -> POST /api/embed -> server-lib embedding cache/fallback -> Lovable AI Gateway."
+  - "src/game/engine.service.ts -> POST /api/turn -> src/server-lib/gemini-client.ts (@google/genai, GEMINI_API_KEY) -> @lovable.dev/ai-gateway fallback."
+  - "RAG worker -> POST /api/embed -> server-lib embedding cache/fallback -> @google/genai (gemini-embedding-2) or @lovable.dev/ai-gateway fallback."
   - "Game state -> Dexie/IndexedDB sessions; localStorage stores selected preferences and active story."
   - "See reference/system-paths.yml for data flow and runtime boundaries."
 local_contracts:
@@ -30,11 +30,11 @@ local_contracts:
 work_guidance:
   - "Preserve the existing TanStack Start, React, and game-engine adapter architecture."
   - "Use semantic design tokens and respect project design memory for user-selected colors and story typography."
-  - "Keep server-only work compatible with the Cloudflare Worker runtime; do not depend on Node-only APIs."
+  - "Keep server-only work compatible with Node.js 22 (Nitro node-server preset on port 3000 / 0.0.0.0) and keep credentials server-side."
   - "Keep scope focused and avoid adding new dependencies or backend services unless the feature requires them."
 verification:
-  - "Run targeted Vitest coverage for changed behavior; run the full suite with bunx vitest run when practical."
-  - "Use the Lovable preview build signal for build validation; do not run project builds or typechecks manually."
+  - "Run targeted Vitest coverage with npx vitest run <path>; run the full suite with npm test when practical."
+  - "Verify production builds with npm run build (and tsc --noEmit for type checks)."
   - "For UI changes, verify the central user flow at desktop and phone sizes when relevant."
 reference_index:
   - path: "reference/features.yml"

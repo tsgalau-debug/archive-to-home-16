@@ -389,7 +389,7 @@ export function applyFactionReputationAdjustment(
   nextFactions: Record<string, FactionState>;
   logMessage: string;
 } | null {
-  if (!factionName || !currentFactions[factionName]) return null;
+  if (!factionName || !currentFactions[factionName] || !Number.isFinite(delta)) return null;
   const oldRep = currentFactions[factionName].reputation ?? 0;
   const newRep = Math.max(-100, Math.min(100, oldRep + delta));
   const nextFactions: Record<string, FactionState> = {
@@ -413,7 +413,7 @@ export function applyNpcTrustAdjustment(
   canonicalName: string;
   logMessage: string;
 } | null {
-  if (!npcNameOrKey) return null;
+  if (!npcNameOrKey || !Number.isFinite(delta)) return null;
   const npcObj =
     Object.values(npcStates).find(s => s.nama === npcNameOrKey) || npcStates[npcNameOrKey];
   const canonicalName =

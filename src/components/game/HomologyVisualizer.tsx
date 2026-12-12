@@ -145,7 +145,7 @@ return (<>
                   y2={pV.y}
                   className="stroke-cyan-500/60 transition-all duration-300"
                   strokeWidth="2"
-                  strokeDasharray="edge.distance > 0.4 ? '4,3' : 'none'"
+                  strokeDasharray={edge.distance > 0.4 ? "4,3" : "none"}
                 />
               </>; })()}</>; })()}</Fragment>)}
 

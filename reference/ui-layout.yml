@@ -12,11 +12,11 @@ ui_layout_and_hierarchy:
   chronicle:
     component: "src/components/game/Story.tsx"
     hierarchy: "Story header -> independently scrollable chronicle -> turn actions/input."
-    states: "Initial story, processing, new-scene entrance, action panel shown/hidden, character drawer open/closed."
+    states: "Initial story, processing, new-scene entrance, action panel shown/hidden, dismissible engine error alert, character drawer open/closed."
     reading: "Keep the user's story-reading margins and natural left alignment; never justify the prose."
   dialogs:
     components: "StoryManager.tsx; SystemModal.tsx"
-    states: "Closed/open; settings include model, narrative template, and custom style."
+    states: "Closed/open (with Escape close); SystemModal exposes a panel switcher across settings, quests, factions, lore, history, graph, timeline, and homology; GameApp's Cabang Paralel badge opens timeline."
   other_views:
     components: "Character.tsx; NpcMap.tsx; EngineLog.tsx; RagDiagnostics.tsx"
     constraint: "Keep the established compact, flat header and avoid restoring oversized card headers."

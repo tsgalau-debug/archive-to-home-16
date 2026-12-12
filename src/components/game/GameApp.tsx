@@ -20,6 +20,7 @@ const TABS = [
 
 export default function GameApp() {
   const gs = useGameState();
+  gs.stateVersion();
   const [activeModal, setActiveModal] = useState<ActiveModalType>("none");
   const activeTab = gs.activeTab();
   const setTab = (t: string) => gs.activeTab.set(t);
@@ -54,16 +55,16 @@ export default function GameApp() {
             <span className="text-zinc-700" aria-hidden="true">·</span>
             <span
               className="text-zinc-300 font-sans truncate max-w-[240px]"
-              title={(mc as any).locationName || mc.location}
+              title={mc.locationName || mc.location}
             >
-              {(mc as any).locationName || mc.location || "Titik Awal"}
+              {mc.locationName || mc.location || "Titik Awal"}
             </span>
             {gs.activeTimelineId() !== "trunk" && (
               <>
                 <span className="text-zinc-700" aria-hidden="true">·</span>
                 <button
                   type="button"
-                  onClick={() => setTab("timeline")}
+                  onClick={() => setActiveModal("timeline")}
                   title="Sedang berada di cabang garis waktu paralel"
                   className="text-purple-400 hover:text-purple-300 flex items-center gap-1 font-sans font-medium cursor-pointer"
                 >
@@ -78,9 +79,9 @@ export default function GameApp() {
         <div className="sm:hidden flex-1 min-w-0 flex items-center justify-end pr-6">
           <span
             className="text-[11px] font-mono text-zinc-300 truncate text-right"
-            title={(mc as any).locationName || mc.location}
+            title={mc.locationName || mc.location}
           >
-            {(mc as any).locationName || mc.location || "Titik Awal"}
+            {mc.locationName || mc.location || "Titik Awal"}
           </span>
         </div>
 
@@ -163,7 +164,11 @@ export default function GameApp() {
       </nav>
 
       {gs.showStoryManagerModal() && <StoryManager onClose={() => gs.showStoryManagerModal.set(false)} />}
-      <SystemModal activeModal={activeModal} onClose={() => setActiveModal("none")} />
+      <SystemModal
+        activeModal={activeModal}
+        onSelectModal={setActiveModal}
+        onClose={() => setActiveModal("none")}
+      />
     </div>
   );
 }

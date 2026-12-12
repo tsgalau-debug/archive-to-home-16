@@ -17,23 +17,31 @@ export function computeMcStateProgression(
 ): McProgressionResult {
   const generatedLogs: string[] = [];
 
-  // 1. Capture previous baseline values
-  const prevHp = Number(currentMcState.stats?.['hp']) || 85;
-  const prevSp = Number(currentMcState.stats?.['sp']) || 42;
-  const prevMaxHp = Number(currentMcState.stats?.['maxHp']) || 100;
-  const prevMaxSp = Number(currentMcState.stats?.['maxSp']) || 50;
-  let currentLevel = currentMcState.level ?? 1;
-  let currentExp = currentMcState.exp ?? 35;
-  let currentMaxExp = currentMcState.maxExp ?? 100;
+  // 1. Capture previous baseline values (preserve 0 HP/SP instead of resetting via ||)
+  const rawPrevHp = currentMcState.stats?.['hp'];
+  const parsedPrevHp = rawPrevHp !== undefined ? Number(rawPrevHp) : Number.NaN;
+  const prevHp = Number.isFinite(parsedPrevHp) ? parsedPrevHp : 85;
+  const rawPrevSp = currentMcState.stats?.['sp'];
+  const parsedPrevSp = rawPrevSp !== undefined ? Number(rawPrevSp) : Number.NaN;
+  const prevSp = Number.isFinite(parsedPrevSp) ? parsedPrevSp : 42;
+  const parsedMaxHp = Number(currentMcState.stats?.['maxHp']);
+  const prevMaxHp = Number.isFinite(parsedMaxHp) && parsedMaxHp > 0 ? parsedMaxHp : 100;
+  const parsedMaxSp = Number(currentMcState.stats?.['maxSp']);
+  const prevMaxSp = Number.isFinite(parsedMaxSp) && parsedMaxSp > 0 ? parsedMaxSp : 50;
+  let currentLevel = Math.max(1, Number.isFinite(Number(currentMcState.level)) ? Number(currentMcState.level) : 1);
+  let currentExp = Math.max(0, Number.isFinite(Number(currentMcState.exp)) ? Number(currentMcState.exp) : 35);
+  let currentMaxExp = Number.isFinite(Number(currentMcState.maxExp)) && Number(currentMcState.maxExp) > 0
+    ? Number(currentMcState.maxExp)
+    : 100;
   const prevInventory = [...(currentMcState.inventory ?? [])];
   const prevTrust = { ...(currentMcState.trust ?? {}) };
 
   // 2. Resolve EXP & Leveling progression
   let earnedExp = 0;
-  if (typeof newState.expGained === 'number' && newState.expGained > 0) {
-    earnedExp = newState.expGained;
-  } else if (typeof newState.exp === 'number' && newState.exp > currentExp) {
-    earnedExp = newState.exp - currentExp;
+  if (typeof newState.expGained === 'number' && Number.isFinite(newState.expGained) && newState.expGained > 0) {
+    earnedExp = Math.min(100_000, Math.round(newState.expGained));
+  } else if (typeof newState.exp === 'number' && Number.isFinite(newState.exp) && newState.exp > currentExp) {
+    earnedExp = Math.min(100_000, Math.round(newState.exp - currentExp));
   }
 
   if (earnedExp > 0) {
@@ -42,11 +50,14 @@ export function computeMcStateProgression(
   }
 
   let leveledUp = false;
-  while (currentExp >= currentMaxExp) {
+  let levelUps = 0;
+  currentMaxExp = Math.max(10, currentMaxExp);
+  while (currentExp >= currentMaxExp && levelUps < 50) {
     currentExp -= currentMaxExp;
     currentLevel += 1;
-    currentMaxExp = Math.round(currentMaxExp * 1.35);
+    currentMaxExp = Math.max(10, Math.round(currentMaxExp * 1.35));
     leveledUp = true;
+    levelUps += 1;
     generatedLogs.push(`[LEVEL UP!] Selamat! Karakter naik ke Level ${currentLevel}!`);
   }
 

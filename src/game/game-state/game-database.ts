@@ -20,6 +20,7 @@ export class GameDatabase extends Dexie {
 }
 
 export const VALID_AI_MODELS = new Set([
+  'gemini-4-hydrogen',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
   'gemini-3.8-flash',

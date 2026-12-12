@@ -7,6 +7,7 @@ import { CharacterInventory } from "./CharacterInventory";
 
 export function Character() {
   const gameState = useGameState();
+  gameState.stateVersion();
   const [mobileTab, setMobileTab] = useState<"profile" | "inventory" | "stats">(
     "profile",
   );
@@ -143,7 +144,7 @@ export function Character() {
             className={[
               "lg:col-span-5 p-4 sm:p-5",
               mobileTab !== "profile" ? "hidden" : "",
-              true ? "lg:block" : "",
+              "lg:block",
             ]
               .filter(Boolean)
               .join(" ")}
@@ -155,7 +156,7 @@ export function Character() {
             className={[
               "lg:col-span-7 flex flex-col",
               mobileTab === "profile" ? "hidden" : "",
-              true ? "lg:flex" : "",
+              "lg:flex",
             ]
               .filter(Boolean)
               .join(" ")}

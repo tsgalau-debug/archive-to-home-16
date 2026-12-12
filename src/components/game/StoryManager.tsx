@@ -1,5 +1,5 @@
 import { Fragment, useState, useRef, useEffect } from "react";
-import { useGameState, useLoreEngine } from "@/game/react";
+import { useEngine, useGameState } from "@/game/react";
 import { Icon } from "./Icon";
 import {
   type CreateStoryPayload,
@@ -46,7 +46,7 @@ function useLocalForm<T extends Record<string, string>>(
     touch: (key: string) => setTouched((v) => ({ ...v, [key]: true })),
     get: (key: keyof T) => ({
       touched: touched[key as string],
-      invalid: key === "title" ? value[key].length < 2 : !value[key],
+      invalid: key === "title" ? value[key].trim().length < 2 : !value[key].trim(),
     }),
     patchValue: (next: Partial<T>) => setValue((v) => ({ ...v, ...next })),
     reset: (next: T) => {
@@ -57,8 +57,26 @@ function useLocalForm<T extends Record<string, string>>(
   };
 }
 
+const VALID_ARCHETYPES: ReadonlySet<string> = new Set([
+  "resident",
+  "companion",
+  "guard",
+  "merchant",
+  "scholar",
+  "shadow",
+  "wanderer",
+]);
+
 export function StoryManager({ onClose }: { onClose: () => void }) {
   const gameState = useGameState();
+  const engine = useEngine();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const isCreatingNew = useLocalSignal<boolean>(false);
   const isBusy = useLocalSignal<boolean>(false);
@@ -167,9 +185,9 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
       prologuePrompt: "",
     },
     (v) =>
-      v.title.length >= 2 &&
+      v.title.trim().length >= 2 &&
       ["mcName", "mcTitle", "worldSetting", "locationName"].every(
-        (k) => !!v[k as keyof typeof v],
+        (k) => !!v[k as keyof typeof v].trim(),
       ),
   );
 
@@ -245,18 +263,54 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
 
   async function onJsonFile(file: File) {
     try {
-      const data = JSON.parse(await file.text());
-      if (!data || typeof data !== "object") throw new Error();
+      if (file.size > 2 * 1024 * 1024) {
+        setJsonMsg("Ukuran file terlalu besar (maksimal 2 MB).");
+        return;
+      }
+      const data = JSON.parse(await file.text()) as Record<string, unknown>;
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Invalid root object");
+      }
       const keys = Object.keys(createForm.value) as (keyof typeof createForm.value)[];
       const patch: Record<string, string> = {};
       for (const k of keys) {
-        if (data[k] != null) patch[k] = String(data[k]);
+        const val = data[k];
+        if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+          patch[k] = String(val);
+        }
       }
       createForm.patchValue(patch);
-      if (Array.isArray(data.initialNpcs)) {
-        customInitialNpcs.set(
-          data.initialNpcs.filter((n: any) => n && typeof n.nama === "string" && n.nama.trim()),
-        );
+      const initialNpcs = data["initialNpcs"];
+      if (Array.isArray(initialNpcs)) {
+        const sanitizedNpcs: InitialCustomNpcInput[] = [];
+        for (const rawNpc of initialNpcs.slice(0, 24)) {
+          if (!rawNpc || typeof rawNpc !== "object" || Array.isArray(rawNpc)) continue;
+          const n = rawNpc as Record<string, unknown>;
+          const rawName = n["nama"];
+          if (typeof rawName !== "string" || !rawName.trim()) continue;
+          const rawTrust = Number(n["trust"]);
+          const safeTrust = Number.isFinite(rawTrust) ? Math.max(0, Math.min(100, Math.round(rawTrust))) : 70;
+          const rawArch = n["scheduleArchetype"];
+          const arch = typeof rawArch === "string" && VALID_ARCHETYPES.has(rawArch)
+            ? (rawArch as NpcScheduleArchetype)
+            : "resident";
+          const rawPeran = n["peran"];
+          const rawKepribadian = n["kepribadian"];
+          const rawFisik = n["deskripsiFisik"];
+          const rawTujuan = n["tujuan"];
+          const rawAktivitas = n["aktivitas"];
+          sanitizedNpcs.push({
+            nama: rawName.trim(),
+            peran: typeof rawPeran === "string" && rawPeran.trim() ? rawPeran.trim() : "Penghuni",
+            scheduleArchetype: arch,
+            kepribadian: typeof rawKepribadian === "string" ? rawKepribadian.trim() : "",
+            deskripsiFisik: typeof rawFisik === "string" ? rawFisik.trim() : undefined,
+            tujuan: typeof rawTujuan === "string" ? rawTujuan.trim() : "",
+            aktivitas: typeof rawAktivitas === "string" ? rawAktivitas.trim() : "",
+            trust: safeTrust,
+          });
+        }
+        customInitialNpcs.set(sanitizedNpcs);
       }
       setJsonMsg(`Berhasil memuat "${file.name}".`);
     } catch {
@@ -317,7 +371,7 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
   }
 
   async function onCreateStorySubmit() {
-    if (createForm.invalid || isBusy()) return;
+    if (createForm.invalid || isBusy() || engine.isProcessing()) return;
 
     isBusy.set(true);
     try {
@@ -328,9 +382,9 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
         .filter(Boolean);
 
       const payload: CreateStoryPayload = {
-        title: raw.title || "Kisah Baru",
-        mcName: raw.mcName || "Protagonis",
-        mcTitle: raw.mcTitle || "Pengembara",
+        title: raw.title.trim() || "Kisah Baru",
+        mcName: raw.mcName.trim() || "Protagonis",
+        mcTitle: raw.mcTitle.trim() || "Pengembara",
         mcPersonality: raw.mcPersonality?.trim() || undefined,
         mcBackground: raw.mcBackground?.trim() || undefined,
         mcGoal: raw.mcGoal?.trim() || undefined,
@@ -338,19 +392,20 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
           customInventory.length > 0 ? customInventory : undefined,
         initialNpcs:
           customInitialNpcs().length > 0 ? customInitialNpcs() : undefined,
-        worldSetting: raw.worldSetting || "Dunia Petualangan",
-        locationName: raw.locationName || "Gerbang Kota",
-        initialWeapon: raw.initialWeapon || "Pedang Tempa",
+        worldSetting: raw.worldSetting.trim() || "Dunia Petualangan",
+        locationName: raw.locationName.trim() || "Gerbang Kota",
+        initialWeapon: raw.initialWeapon.trim() || "Pedang Tempa",
         characterArchetype:
           (raw.characterArchetype as CharacterArchetype) || "balanced",
-        prologuePrompt: raw.prologuePrompt || "",
+        prologuePrompt: raw.prologuePrompt.trim() || "",
       };
 
       await gameState.createNewStory(payload);
       feedbackMessage.set(
         `Kisah baru "${payload.title}" berhasil dibuat dan diaktifkan!`,
       );
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         onClose();
       }, 600);
     } catch (err) {
@@ -361,13 +416,14 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
   }
 
   async function onSwitchStory(storyId: string) {
-    if (isBusy()) return;
+    if (isBusy() || engine.isProcessing()) return;
     isBusy.set(true);
     try {
       const ok = await gameState.switchStory(storyId);
       if (ok) {
         feedbackMessage.set("Berhasil beralih cerita.");
-        setTimeout(() => {
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
           onClose();
         }, 400);
       }
@@ -382,12 +438,13 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
   }
 
   async function onDuplicateStory(storyId: string) {
-    if (isBusy()) return;
+    if (isBusy() || engine.isProcessing()) return;
     isBusy.set(true);
     try {
       await gameState.duplicateStory(storyId);
       feedbackMessage.set("Cabang timeline baru berhasil dibuat!");
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         onClose();
       }, 500);
     } catch (err) {
@@ -398,12 +455,13 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
   }
 
   async function onResetCurrentStory() {
-    if (isBusy()) return;
+    if (isBusy() || engine.isProcessing()) return;
     isBusy.set(true);
     try {
       await gameState.resetCurrentStory();
       feedbackMessage.set("Kisah berhasil di-reset ke kondisi awal.");
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         onClose();
       }, 500);
     } finally {
@@ -412,12 +470,13 @@ export function StoryManager({ onClose }: { onClose: () => void }) {
   }
 
   async function onDeleteStory(storyId: string) {
-    if (isBusy()) return;
+    if (isBusy() || engine.isProcessing()) return;
     isBusy.set(true);
     try {
       await gameState.deleteStory(storyId);
       feedbackMessage.set("Cerita berhasil dihapus.");
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         feedbackMessage.set(null);
       }, 2000);
     } finally {

@@ -20,6 +20,7 @@ export function Story() {
   const storyId = gameState.activeStoryId();
   const scrollKey = `storyScroll:${storyId}`;
   const activeTab = gameState.activeTab();
+  const stateVersion = gameState.stateVersion();
   const needsRestore = useRef(true);
   const sawProcessing = useRef(false);
   useEffect(() => {
@@ -50,7 +51,7 @@ export function Story() {
       gameState.pendingStoryAction = undefined;
       setCustomAction(action);
     }
-  }, [gameState]);
+  }, [gameState, activeTab, stateVersion]);
   useEffect(() => {
     if (
       previous.current.length !== length ||
@@ -84,8 +85,13 @@ export function Story() {
       const node = scrollContainer.current;
       if (!node || node.clientHeight === 0) return;
       needsRestore.current = false;
-      const saved = Number(localStorage.getItem(scrollKey) || 0);
-      if (saved <= 0) return;
+      let saved = 0;
+      try {
+        saved = Number(localStorage.getItem(scrollKey) || 0);
+      } catch {
+        saved = 0;
+      }
+      if (!Number.isFinite(saved) || saved <= 0) return;
       // content (fonts, long scenes) may still be laying out: keep re-applying
       // until the height has settled, unless the reader starts scrolling first
       let frames = 0;
@@ -124,37 +130,46 @@ export function Story() {
   const toggleCombatDrawer = () => setShowCombatDrawer((v) => !v);
   function isMc(name: string) {
     if (!name) return false;
-    const lower = name.toLowerCase();
-    const mcName = (gameState.mcState.name || "").toLowerCase();
-    return (
-      (mcName.length > 0 && lower.includes(mcName)) ||
-      lower.includes("player") ||
-      lower === "aku" ||
-      lower === "mc"
-    );
+    const lower = name.trim().toLowerCase();
+    const mcName = (gameState.mcState.name || "").trim().toLowerCase();
+    if (lower === "aku" || lower === "mc" || lower === "player") return true;
+    if (/\bplayer\b/i.test(lower)) return true;
+    if (!mcName) return false;
+    if (lower === mcName) return true;
+    const escaped = mcName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`, "iu").test(lower);
   }
   const advanceManualTime = (minutes: number) => chronos.advanceTime(minutes);
-  gameState.stateVersion();
   const sky = chronos.getSkyAtmosphere(gameState.mcState.time);
   const makeChoice = (text: string) => {
+    if (engine.isProcessing()) return;
     void engine.processTurn(text);
   };
   function submitCustomAction() {
+    if (engine.isProcessing()) return;
     if (customAction.trim()) {
       void engine.processTurn(customAction.trim());
       setCustomAction("");
     }
   }
   const startSimulation = () => {
+    if (engine.isProcessing()) return;
     void engine.processTurn(gameState.getInitialStoryPrompt());
   };
 
   function findNpc(name: string) {
     const lower = name.trim().toLowerCase();
     if (!lower) return undefined;
-    for (const [key, npc] of Object.entries(gameState.npcStates || {})) {
-      const display = (npc.nama || key.replaceAll("_", " ")).toLowerCase();
-      if (display === lower || lower.includes(display) || display.includes(lower)) {
+    const entries = Object.entries(gameState.npcStates || {});
+    for (const [key, npc] of entries) {
+      const display = (npc.nama || key.replaceAll("_", " ")).trim().toLowerCase();
+      if (display === lower) {
+        return { key, npc };
+      }
+    }
+    for (const [key, npc] of entries) {
+      const display = (npc.nama || key.replaceAll("_", " ")).trim().toLowerCase();
+      if (display && (lower.includes(display) || display.includes(lower))) {
         return { key, npc };
       }
     }
@@ -386,13 +401,40 @@ export function Story() {
         </>
       ) : null}
 
+      {engine.lastError() ? (
+        <div
+          role="alert"
+          className="border-b border-red-900/60 bg-red-950/30 px-4 sm:px-6 py-2 shrink-0 z-10"
+        >
+          <div className="max-w-5xl w-full mx-auto flex items-center justify-between gap-3 text-xs text-red-300">
+            <div className="flex items-center gap-2 min-w-0">
+              <Icon className="text-[15px] w-[15px] h-[15px] text-red-400 shrink-0" name="error_outline" />
+              <span className="truncate">{engine.lastError()}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup pesan galat"
+              onClick={() => engine.lastError.set(null)}
+              className="text-red-400 hover:text-red-200 shrink-0"
+            >
+              <Icon className="text-[15px] w-[15px] h-[15px]" name="close" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div
         ref={scrollContainer}
         onScroll={() => {
           checkActions(true);
           const node = scrollContainer.current;
-          if (node && node.clientHeight > 0 && !needsRestore.current)
-            localStorage.setItem(scrollKey, String(Math.round(node.scrollTop)));
+          if (node && node.clientHeight > 0 && !needsRestore.current) {
+            try {
+              localStorage.setItem(scrollKey, String(Math.round(node.scrollTop)));
+            } catch {
+              /* ignore storage quota/privacy mode */
+            }
+          }
         }}
         className="relative flex-1 overflow-y-auto [overflow-anchor:none] px-6 sm:px-10 py-4"
       >
