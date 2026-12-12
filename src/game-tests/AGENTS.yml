@@ -1,0 +1,22 @@
+purpose: "Scoped contract for game-engine, persistence, world-generation, topology, and RAG regression tests."
+ownership: "Owns src/game-tests/**; general route/UI tests under src/test are governed by src/AGENTS.yml."
+feature_registry:
+  - "Tests cover turn fallbacks, persistence-adjacent behavior, RAG retrieval/indexing, world generation, and topology."
+  - "Vitest discovers *.spec.ts and *.test.ts files under src."
+ui_layout_and_hierarchy: "N/A; these are automated behavior tests, not UI screens."
+connected_system_paths:
+  - "Tests import game modules directly and run with the project Vitest configuration."
+  - "Vitest uses jsdom, src/test/setup.ts, and the @ alias."
+  - "Some suites use fake-indexeddb for browser storage behavior."
+local_contracts:
+  - "Add or update a focused regression test whenever changing a user-visible rule, storage behavior, model boundary, or game invariant."
+  - "Assert concrete behavior that could fail; do not write tests for copy, styles, markup, or snapshots."
+  - "Keep tests deterministic and avoid live model/network calls."
+  - "Honor strict TypeScript settings in tests; narrow optional/indexed values rather than using non-null assertions."
+work_guidance:
+  - "Prefer tests alongside the closest existing spec domain and use the smallest necessary fixture."
+  - "When changing shared assumptions, check sibling paths that rely on the same rule."
+verification:
+  - "Run a focused file with bunx vitest run <path-to-spec>."
+  - "Run the full suite with bunx vitest run when practical; cap workers at two for resource-heavy suites."
+child_graph_index: []

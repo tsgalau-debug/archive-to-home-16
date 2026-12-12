@@ -1,0 +1,34 @@
+purpose: "Scoped contract for the browser-based Guardian Engine and its game-state subsystems."
+ownership: "Owns the game engine, signal/inject shim, React adapter, state reducers, lore retrieval, and world simulation."
+feature_registry:
+  - "Turn processing, narrative templates, model selection, game state, character progression, NPC/faction state, and chronicle."
+  - "Dexie story/session persistence, active story selection, timeline branching, and state migration."
+  - "Lore indexing/retrieval, embedding requests, worker simulation, world generation, and topology calculations."
+ui_layout_and_hierarchy: "N/A for engine internals; user-facing presentation is governed by ../components/game/AGENTS.yml."
+connected_system_paths:
+  - "React views subscribe through react.ts and the compatibility shim in ng.ts."
+  - "EngineService sends turns to POST /api/turn; LoreEngine worker can request POST /api/embed."
+  - "GameStateService persists story metadata and sessions through game-state/game-database.ts and session-storage-coordinator.ts."
+  - "LoreEngineService creates lore-engine.worker.ts; worker code uses retrieval modules and the browser WASM scorer."
+local_contracts:
+  - "Keep the legacy engine's signal/inject model behind ng.ts; React components consume it through react.ts."
+  - "Do not statically import browser-only engine code into SSR route modules; the root route lazy-loads the game client-side."
+  - "Preserve story-scoped state and storage boundaries; do not introduce server persistence or user accounts incidentally."
+  - "Any persisted-state shape or migration change must keep existing saved stories loadable and update regression tests."
+  - "Keep generated or binary WASM payloads out of hand-authored source edits; maintain their documented asset pointer."
+work_guidance:
+  - "Keep pure reducers and factories isolated in game-state/ and world-genesis/ where existing patterns apply."
+  - "Use Web Worker and browser APIs only in browser-owned modules; server helpers must remain Worker-runtime compatible."
+  - "When changing prompt construction, verify the exact request payload and novel/default choices behavior."
+verification:
+  - "Run the narrowest related tests under ../game-tests, including persistence, turn fallback, RAG, or world-generation specs."
+  - "Run bunx vitest run for the complete suite when practical."
+child_graph_index:
+  - path: "game-state/"
+    scope: "State factories, reducers, persistence coordination, and timeline reconciliation; inherits this contract."
+  - path: "rag/"
+    scope: "Lore retrieval, workers, embedding, and scoring; inherits this contract."
+  - path: "topology/"
+    scope: "Topological state and simulation modules; inherits this contract."
+  - path: "world-genesis/"
+    scope: "World and NPC generation; inherits this contract."

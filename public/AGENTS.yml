@@ -1,0 +1,22 @@
+purpose: "Scoped contract for static browser-delivered assets under public/."
+ownership: "Owns public static files; source-side asset pointers remain governed by their nearest src/AGENTS.yml."
+feature_registry:
+  - "Static favicon and crawler rules."
+  - "Browser-delivered WASM JavaScript and model data used by the game."
+ui_layout_and_hierarchy: "N/A; public assets are not page layout definitions."
+connected_system_paths:
+  - "src/game/rag/wasm-math-v9-scorer.ts loads browser WASM assets."
+  - "RAG worker and game modules load required public models/assets by URL."
+  - "src/game/rag/burn-wasm.asset.json records the platform-managed WASM asset pointer."
+local_contracts:
+  - "Do not add private credentials, user data, or server-only files to public/."
+  - "Treat binary/model assets as deployable payloads; do not hand-edit generated binaries."
+  - "When an asset path changes, update every source reference and verify the actual browser request."
+  - "Keep licensing/provenance information with any newly added third-party asset."
+work_guidance:
+  - "Use the project's asset flow for uploaded/downloaded media and keep pointer metadata in the source tree."
+  - "Avoid remote hotlinked media where an owned project asset is required."
+verification:
+  - "Confirm referenced assets resolve in the live preview and no relevant network request fails."
+  - "Run relevant WASM/RAG tests after changing model or scorer asset paths."
+child_graph_index: []

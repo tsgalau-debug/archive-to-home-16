@@ -1,0 +1,31 @@
+purpose: "Scoped contract for the Guardian Engine shell, game views, and user-facing interactions."
+ownership: "Owns React presentation modules in this directory; engine rules remain in src/game/AGENTS.yml."
+feature_registry:
+  - "GameApp provides five views and opens story management/system dialogs."
+  - "Story renders the chronicle, choices or custom action input, saved scroll position, and character detail drawer."
+  - "Character and NpcMap render character/world data; EngineLog and RagDiagnostics expose engine diagnostics."
+  - "Timeline, graph, and homology visualizers are available from the system panels."
+ui_layout_and_hierarchy:
+  shell: "GameApp: compact top bar -> active view -> phone-only bottom navigation with safe-area handling."
+  story: "Story header -> independently scrolling scenes -> latest-turn choices/action input; character names open a side drawer."
+  views: "Character, World & NPC, Log, and RAG use the same compact flat heading language as Chronicle."
+  states: "Loading is owned by the root route; story supports empty/start, processing, action selection, novel-mode input, and drawer states."
+connected_system_paths:
+  - "GameApp calls useGameState from src/game/react.ts and mounts the selected view."
+  - "Story calls EngineService, ChronosEngineService, and GameStateService through the React adapter."
+  - "SystemModal persists model and narrative preferences through GameStateService."
+  - "Story scroll state is keyed by activeStoryId and stored in localStorage."
+local_contracts:
+  - "Read root AGENTS.yml, src/AGENTS.yml, and the UI reference before screen-level changes."
+  - "Read project design memory before changing the app backdrop, story alignment, margins, or narrative typography."
+  - "Do not show NPC current location/activity as a dependable current fact in Character or World & NPC views."
+  - "Preserve mobile viewport/safe-area behavior, action visibility rules, scroll restoration, and reduced-motion support."
+  - "Use existing theme tokens and nearby controls; avoid introducing a separate palette or oversized card-header pattern."
+work_guidance:
+  - "Keep controls and labels usable at phone widths; avoid horizontal overflow and clipped text."
+  - "Keep narrative presentation distinct from compact sans-serif interface labels."
+  - "Keep interactions keyboard-accessible and provide labels for icon-only buttons."
+verification:
+  - "Exercise the changed screen interaction in the live preview at phone and desktop sizes when applicable."
+  - "Run associated tests if state/interaction logic changes; do not add styling snapshots as regression tests."
+child_graph_index: []

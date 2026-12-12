@@ -1,0 +1,45 @@
+purpose: "Single-responsibility map of the game's screen hierarchy, interaction states, and design constraints."
+ownership: "Repository-wide UI reference; src/components/game/AGENTS.yml governs game-view edits."
+feature_registry:
+  - "One game shell exposes five views: Chronicle, Character, World & NPC, Log, and RAG diagnostics."
+  - "The shell exposes story management and system settings through dialogs; Story also opens a character detail drawer."
+  - "Chronicle supports choice buttons in the default style and freeform action entry in interactive-novel style."
+ui_layout_and_hierarchy:
+  shell:
+    component: "src/components/game/GameApp.tsx"
+    hierarchy: "Full-height shell -> compact top bar -> active view -> mobile-only bottom navigation."
+    navigation: "Five views; desktop navigation sits in the top bar, phone navigation sits at the bottom with safe-area space."
+  chronicle:
+    component: "src/components/game/Story.tsx"
+    hierarchy: "Story header -> independently scrollable chronicle -> turn actions/input."
+    states: "Initial story, processing, new-scene entrance, action panel shown/hidden, character drawer open/closed."
+    reading: "Keep the user's story-reading margins and natural left alignment; never justify the prose."
+  dialogs:
+    components: "StoryManager.tsx; SystemModal.tsx"
+    states: "Closed/open; settings include model, narrative template, and custom style."
+  other_views:
+    components: "Character.tsx; NpcMap.tsx; EngineLog.tsx; RagDiagnostics.tsx"
+    constraint: "Keep the established compact, flat header and avoid restoring oversized card headers."
+design_tokens: "Use existing semantic theme tokens and src/styles.css; exact user-selected colors and type rules are in project design memory."
+connected_system_paths:
+  - "GameApp owns active view selection and mounts the matching view."
+  - "Story reads game state and engine services through hooks in src/game/react.ts."
+  - "Story scroll position is keyed by active story and saved in browser localStorage."
+  - "SystemModal persists narrative settings through GameStateService."
+local_contracts:
+  - "Preserve phone viewport sizing, safe-area handling, and no horizontal overflow."
+  - "Keep story action visibility and scroll restoration behavior intact when changing the chronicle layout."
+  - "Do not display NPC location/activity as current facts in Character or World & NPC views."
+  - "Read project design memory before changing app background, story alignment, margins, or story typography."
+  - "Use semantic theme roles and the established component patterns; do not introduce a competing visual palette."
+work_guidance:
+  - "Keep labels and controls legible at narrow phone widths; use stable layout sizing for navigation and toolbars."
+  - "Respect reduced-motion preferences for scene and panel transitions."
+  - "Verify both desktop and phone layouts for any screen-level change."
+verification:
+  - "Use the live preview to inspect the changed view at a phone-sized viewport and desktop."
+  - "When behavior changes, exercise its central interaction in the browser rather than relying only on source inspection."
+  - "Run targeted Vitest tests for changed logic; avoid screenshot-only tests for styling."
+child_graph_index:
+  - path: "../src/components/game/AGENTS.yml"
+    scope: "Game shell, views, and UI interaction contracts."

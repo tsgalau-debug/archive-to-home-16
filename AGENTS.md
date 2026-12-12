@@ -11,3 +11,4 @@
 
 - Game engine lives in src/game (ported Angular services) and uses the signal/inject shim in src/game/ng.ts; React views subscribe via hooks in src/game/react.ts. Why: keeps the large engine code unchanged from the original.
 - The game UI is client-only (ClientOnly + lazy in src/routes/index.tsx). Why: the engine needs IndexedDB, Web Workers and WASM.
+- Repository work contracts are governed by root AGENTS.yml; scoped AGENTS.yml files narrow the rules, while responsibility-specific reference files carry detail.

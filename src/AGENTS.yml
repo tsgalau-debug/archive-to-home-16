@@ -1,0 +1,36 @@
+purpose: "Source-tree contract for the Guardian Engine application and its runtime modules."
+ownership: "Governs src/** unless a closer AGENTS.yml narrows the rules."
+feature_registry:
+  - "TanStack Start application shell and root content route."
+  - "Client-only game shell, engine services, persistence, AI route handlers, shared helpers, and tests."
+  - "Generated router tree is derived from route files and is not maintained manually."
+ui_layout_and_hierarchy: "The game shell hierarchy and interaction states are in ../reference/ui-layout.yml."
+connected_system_paths:
+  - "router.tsx -> routes/__root.tsx -> routes/index.tsx -> components/game/GameApp.tsx."
+  - "components/game -> game/react.ts -> game services."
+  - "game/engine.service.ts -> routes/api/turn.ts; RAG worker -> routes/api/embed.ts."
+  - "game/game-state.service.ts -> game/game-state/game-database.ts -> browser IndexedDB."
+local_contracts:
+  - "Read root ../AGENTS.yml first, then this file and the nearest child contract before editing."
+  - "Keep browser-only game dependencies behind the route's ClientOnly and lazy-loading boundary."
+  - "Keep imports valid across the TanStack Start client/server module graph."
+  - "Generated files under src/generated and src/routeTree.gen.ts are outputs; update their source, not generated declarations."
+  - "For server modules, follow the Worker-runtime and request-validation requirements in ../reference/system-paths.yml."
+work_guidance:
+  - "Follow nearby code patterns and preserve the existing signal/inject adapter for the ported engine."
+  - "Keep app styling in src/styles.css and use current semantic tokens; consult design memory for user-selected values."
+  - "Keep route definitions file-based and create the route file in the same change as any new route link."
+verification:
+  - "Run focused tests under src/test or src/game-tests for changed behavior."
+  - "Run bunx vitest run when practical and check the preview's latest build signal."
+child_graph_index:
+  - path: "game/AGENTS.yml"
+    scope: "Client game engine, state, RAG, and browser persistence."
+  - path: "components/game/AGENTS.yml"
+    scope: "Game shell and user-facing views."
+  - path: "routes/AGENTS.yml"
+    scope: "TanStack routes and HTTP handlers."
+  - path: "server-lib/AGENTS.yml"
+    scope: "Server-side helper functions and bounded in-memory state."
+  - path: "game-tests/AGENTS.yml"
+    scope: "Game engine and RAG regression tests."

@@ -1,0 +1,54 @@
+purpose: >-
+  Repository-wide contract and navigation rail for coherent, safe changes across
+  Guardian Engine.
+ownership: >-
+  This file governs the repository by default. The closest descendant AGENTS.yml
+  adds or narrows the contract for its subtree; reference files are binding for
+  their stated responsibility.
+feature_registry:
+  - "Interactive story game with chronicle, character, world/NPC, engine-log, and RAG views."
+  - "Local story sessions, timeline branches, character/NPC state, and narrative settings."
+  - "AI turn generation and embeddings through the two TanStack server routes."
+  - "See reference/features.yml for the feature and entry-point inventory."
+ui_layout_and_hierarchy: >-
+  The only content screen is the client-only game shell at /, with a top bar,
+  five views, settings/story dialogs, and a mobile bottom navigation bar. See
+  reference/ui-layout.yml and project design memory for binding visual details.
+connected_system_paths:
+  - "src/routes/index.tsx -> lazy GameApp -> src/components/game/* -> src/game/react.ts -> engine services."
+  - "src/game/engine.service.ts -> POST /api/turn -> Lovable AI Gateway."
+  - "RAG worker -> POST /api/embed -> server-lib embedding cache/fallback -> Lovable AI Gateway."
+  - "Game state -> Dexie/IndexedDB sessions; localStorage stores selected preferences and active story."
+  - "See reference/system-paths.yml for data flow and runtime boundaries."
+local_contracts:
+  - "Before editing, read this file, every AGENTS.yml on the target path, and only the reference files whose responsibility intersects the change."
+  - "After changing behavior, features, UI, paths, or dependencies, update the nearest governing contract or its matching reference immediately. Remove stale or contradictory records."
+  - "Keep every AGENTS.yml at 300 lines or fewer. Split overflow into narrowly scoped reference/*.yml files; do not combine unrelated concerns."
+  - "Every AGENTS.yml and reference/*.yml uses the unified schema: purpose, ownership, feature_registry, ui_layout_and_hierarchy, connected_system_paths, local_contracts, work_guidance, verification, and child_graph_index."
+  - "Never hand-edit generated src/routeTree.gen.ts. Keep TanStack file routing and the browser-only game loading boundary."
+  - "Keep game-session persistence in the existing browser storage path; do not imply cross-device sync or accounts."
+work_guidance:
+  - "Preserve the existing TanStack Start, React, and game-engine adapter architecture."
+  - "Use semantic design tokens and respect project design memory for user-selected colors and story typography."
+  - "Keep server-only work compatible with the Cloudflare Worker runtime; do not depend on Node-only APIs."
+  - "Keep scope focused and avoid adding new dependencies or backend services unless the feature requires them."
+verification:
+  - "Run targeted Vitest coverage for changed behavior; run the full suite with bunx vitest run when practical."
+  - "Use the Lovable preview build signal for build validation; do not run project builds or typechecks manually."
+  - "For UI changes, verify the central user flow at desktop and phone sizes when relevant."
+reference_index:
+  - path: "reference/features.yml"
+    read_when: "Changing or documenting a user-visible capability or its entry point."
+  - path: "reference/ui-layout.yml"
+    read_when: "Changing screens, navigation, dialogs, story reading, or visual behavior."
+  - path: "reference/system-paths.yml"
+    read_when: "Changing routing, storage, AI calls, workers, WASM, or runtime boundaries."
+  - path: "reference/contracts.yml"
+    read_when: "Changing shared invariants, security boundaries, work guidance, or validation."
+child_graph_index:
+  - path: "src/AGENTS.yml"
+    scope: "Application source tree and its scoped contracts."
+  - path: "public/AGENTS.yml"
+    scope: "Static model, WASM, and public assets."
+  - path: "reference/*.yml"
+    scope: "Single-responsibility repository maps and contracts."

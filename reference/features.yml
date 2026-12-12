@@ -1,0 +1,44 @@
+purpose: "Single-responsibility inventory of implemented Guardian Engine features and entry points."
+ownership: "Repository-wide feature registry; implementation contracts remain with the nearest scoped AGENTS.yml."
+feature_registry:
+  - name: "Story and chronicle"
+    entry: "src/components/game/Story.tsx"
+    capabilities: "Narrative turns, choices or freeform action input, character inspection, scroll restoration."
+  - name: "Story management"
+    entry: "src/components/game/StoryManager.tsx"
+    capabilities: "Create, switch, duplicate, reset, delete, export/import story JSON."
+  - name: "Character and world"
+    entry: "src/components/game/Character.tsx; src/components/game/NpcMap.tsx"
+    capabilities: "Character profile, inventory, stats, NPC directory, world view."
+  - name: "Engine observability"
+    entry: "src/components/game/EngineLog.tsx; src/components/game/RagDiagnostics.tsx"
+    capabilities: "Engine log and retrieval diagnostics."
+  - name: "Timeline and world memory"
+    entry: "src/components/game/TimelineExplorer.tsx; src/components/game/KnowledgeGraph.tsx; src/components/game/HomologyVisualizer.tsx"
+    capabilities: "Timeline branches, lore graph, topology and homology views."
+  - name: "Narrative settings"
+    entry: "src/components/game/SystemModal.tsx"
+    capabilities: "AI model, default/interactive-novel template, custom narrative style, system panels."
+  - name: "Game engine"
+    entry: "src/game/engine.service.ts; src/game/game-state.service.ts; src/game/chronos-engine.service.ts"
+    capabilities: "Turn processing, state transitions, character/NPC simulation, story persistence, timeline logic."
+  - name: "RAG and world generation"
+    entry: "src/game/rag/; src/game/world-genesis.ts"
+    capabilities: "Lore indexing/retrieval, embeddings, worker simulation, world and NPC generation."
+ui_layout_and_hierarchy: >-
+  The feature inventory is not a layout specification. Use reference/ui-layout.yml
+  for screen hierarchy and the scoped component contract for interaction details.
+connected_system_paths:
+  - "src/routes/index.tsx is the sole current content entry point and loads GameApp client-side."
+  - "GameApp selects the Story, Character, NpcMap, EngineLog, and RagDiagnostics views."
+  - "SystemModal and StoryManager are opened from the game shell."
+local_contracts:
+  - "Treat this file as an index, not a substitute for reading implementation or scoped contracts."
+  - "Update this registry when a feature, capability, or entry point is added, removed, or materially changed."
+work_guidance:
+  - "Use concrete source paths and distinguish shipped behavior from planned or experimental work."
+  - "Do not describe a feature as server-synchronized; story data currently persists in the visitor's browser."
+verification:
+  - "Confirm every listed entry path exists with rg --files before relying on an inventory change."
+  - "Run the affected feature's existing tests; use bunx vitest run for the complete suite when practical."
+child_graph_index: []

@@ -1,0 +1,24 @@
+purpose: "Scoped contract for server-side fallback logic, vector helpers, and short-lived process-local caches."
+ownership: "Owns pure/helper modules consumed by TanStack server routes; routes themselves are governed by ../routes/AGENTS.yml."
+feature_registry:
+  - "Deterministic fallback story response and default system instruction."
+  - "Deterministic local text-to-vector projection for degraded embedding responses."
+  - "Bounded in-memory embedding LRU cache and quota cooldown parsing/state."
+ui_layout_and_hierarchy: "N/A; this directory has no user interface."
+connected_system_paths:
+  - "routes/api/turn.ts imports DEFAULT_TURN_SYSTEM_INSTRUCTION and generateFallbackTurn."
+  - "routes/api/embed.ts imports embedding cache, quota state, parser, and textToVector."
+  - "Both API routes are called from browser-owned game modules."
+local_contracts:
+  - "Keep helpers compatible with the Cloudflare Worker runtime and Web APIs."
+  - "Never treat process-local maps or cooldowns as durable, cross-instance state."
+  - "Keep vector dimensions and fallback response structure compatible with existing RAG and game parsers."
+  - "Bound caches and input processing; do not add unvalidated request data to persistent storage."
+  - "Do not put private credentials in helpers or return them to route callers."
+work_guidance:
+  - "Keep deterministic helper behavior testable without gateway calls or live network access."
+  - "When changing fallback output, update the corresponding parser/turn regression tests."
+verification:
+  - "Run turn-fallback.spec.ts and relevant embedding/RAG tests after helper changes."
+  - "Run bunx vitest run when practical."
+child_graph_index: []

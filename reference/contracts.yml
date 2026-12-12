@@ -1,0 +1,29 @@
+purpose: "Single-responsibility repository-wide invariants, work rules, and validation commands."
+ownership: "Shared contract reference; subtree AGENTS.yml files may add stricter local requirements."
+feature_registry:
+  - "Defines the development rail, authority chain, documentation budget, and minimum verification expectations."
+  - "Does not introduce runtime behavior or change product capabilities."
+ui_layout_and_hierarchy: "N/A; this is a headless development contract."
+connected_system_paths:
+  - "Root AGENTS.yml routes work to responsibility-specific reference files and child contracts."
+  - "AGENTS.md records durable architecture decisions; AGENTS.yml files govern scoped implementation work."
+  - "Existing project test command is bunx vitest run; Lovable provides preview build feedback."
+local_contracts:
+  - "Read the full authority chain from repository root to the target directory before editing."
+  - "Read only those reference files whose responsibility intersects with the change, but read each applicable file fully."
+  - "Update the nearest contract immediately after changing behavior, feature boundaries, UI, connected paths, dependencies, or verification."
+  - "Remove stale or contradictory records as part of the same update."
+  - "Keep each AGENTS.yml <=300 lines; offload detail to separate single-responsibility reference files."
+  - "Every contract and reference file includes all nine unified-schema keys; use an empty list or N/A where a domain does not apply."
+  - "Do not duplicate a rule across project memory and AGENTS.md; values chosen by the user belong in project memory."
+  - "Never weaken privacy, credential handling, route validation, or browser/server boundaries to satisfy a feature request."
+work_guidance:
+  - "Prefer focused changes that follow the current framework, design tokens, and module ownership."
+  - "Use concrete facts observed in source; mark unknown or planned behavior as unknown/planned, not implemented."
+  - "Keep source changes and the contract update together, then verify the affected flow before reporting completion."
+verification:
+  - "Targeted tests: bunx vitest run <path-to-test>."
+  - "Complete test suite: bunx vitest run."
+  - "For app changes, confirm the newest /tmp/observability/build-errors.log entry reports build OK."
+  - "Check each AGENTS.yml line count after edits and validate all YAML documents parse."
+child_graph_index: []

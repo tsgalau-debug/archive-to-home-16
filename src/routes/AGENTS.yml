@@ -1,0 +1,28 @@
+purpose: "Scoped contract for TanStack Start file routes, document metadata, and HTTP handlers."
+ownership: "Owns files in src/routes/**; helpers used by routes are governed by src/server-lib/AGENTS.yml."
+feature_registry:
+  - "index.tsx is the current / content route and lazily loads the game in ClientOnly."
+  - "api/turn.ts handles story-generation POST requests; api/embed.ts handles embedding POST requests."
+  - "__root.tsx owns the shared document shell, scripts, stylesheets, viewport metadata, and root error handling."
+ui_layout_and_hierarchy: "The content UI is GameApp under the root outlet; see ../components/game/AGENTS.yml."
+connected_system_paths:
+  - "router.tsx and generated routeTree.gen.ts derive routes from this directory."
+  - "GET / renders the client-only game; POST /api/turn is called by EngineService."
+  - "POST /api/embed is called by the RAG embedding worker."
+  - "API handlers use @lovable.dev/ai-gateway and ../server-lib/turn-helpers.ts."
+local_contracts:
+  - "Use TanStack file-based routing; do not introduce another router or edit routeTree.gen.ts manually."
+  - "Every content route owns unique title, description, og:title, og:description, og:type, and twitter:card metadata."
+  - "Treat POST handlers as externally callable: validate JSON with Zod, cap payload sizes, handle invalid input, and avoid returning private data."
+  - "Use the Worker-compatible TanStack server-route pattern; do not use Node-only APIs or expose credentials."
+  - "Keep the client-only lazy boundary for the game engine and its IndexedDB, Worker, and WASM requirements."
+work_guidance:
+  - "Create each referenced route in the same change as links or navigation that target it."
+  - "Keep __root.tsx as the shared layout and preserve its Outlet, document head, and Scripts."
+  - "Keep API failure/degraded responses explicit and compatible with existing client callers."
+verification:
+  - "Run src/test/app-routing.test.tsx and relevant handler/engine tests when route behavior changes."
+  - "Exercise changed POST paths with valid and invalid inputs through the application or focused tests."
+child_graph_index:
+  - path: "api/"
+    scope: "HTTP handlers; currently turn.ts and embed.ts, governed by this contract."
