@@ -16,13 +16,11 @@ const MODEL_MAP: Record<string, string> = {
   "gemini-3.8-flash": "google/gemini-3.8-flash",
   "gemini-3.1-pro-preview": "google/gemini-3.1-pro-preview",
   "gemini-flash-latest": "google/gemini-3.8-flash",
-  "gpt-5": "openai/gpt-5",
 };
 type GatewayModel =
   | "google/gemini-3.1-flash-lite"
   | "google/gemini-3.8-flash"
-  | "google/gemini-3.1-pro-preview"
-  | "openai/gpt-5";
+  | "google/gemini-3.1-pro-preview";
 
 const cooldownUntil = new Map<string, number>();
 

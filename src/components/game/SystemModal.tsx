@@ -393,7 +393,6 @@ export function SystemModal({
                         <option value="gemini-flash-latest">
                           Gemini Flash Latest (Otomatis Terkini)
                         </option>
-                        <option value="gpt-5">OpenAI GPT-5</option>
                       </select>
                       <p
                         className={[
