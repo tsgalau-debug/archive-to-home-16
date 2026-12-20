@@ -1,3 +1,4 @@
+import { resolveThinkingLevelForModel, type AiThinkingLevel } from './ai-thinking-config';
 import { VALID_AI_MODELS, type GameDatabase } from './game-database';
 import { cloneDeep } from './timeline-branch-reconciler';
 import {
@@ -16,6 +17,7 @@ import type {
   CombatState,
   ChronicleEntry,
   FactionState,
+  GuardAuditRecord,
   NpcState,
   NpcDailySchedule,
   StoryMetadata,
@@ -45,6 +47,7 @@ export interface BranchSnapshotSource {
   storySummary: string;
   quests: Record<string, QuestState>;
   combat: CombatState;
+  guardAudits?: GuardAuditRecord[] | undefined;
   existingSnapshot?: TimelineBranchSnapshot | undefined;
 }
 
@@ -62,6 +65,7 @@ export function buildBranchSnapshotFromState(src: BranchSnapshotSource): Timelin
     storySummary: src.storySummary,
     quests: cloneDeep(src.quests),
     combat: cloneDeep(src.combat),
+    guardAudits: cloneDeep(src.guardAudits || []),
     forkTurn: src.existingSnapshot?.forkTurn,
     parentTimelineId: src.existingSnapshot?.parentTimelineId,
     ancestorSnapshot: src.existingSnapshot?.ancestorSnapshot
@@ -85,7 +89,9 @@ export interface HydratedSessionResult {
   storySummary: string;
   quests: Record<string, QuestState>;
   combat: CombatState;
+  guardAudits: GuardAuditRecord[];
   aiModel: string;
+  aiThinkingLevel: AiThinkingLevel;
   activeTimelineId: string;
   timelineSnapshots: Record<string, TimelineBranchSnapshot>;
   timelineDagState: unknown;
@@ -121,9 +127,11 @@ export function hydrateSessionStatePayload(
   const quests = parsed.quests || {};
   const combat = parsed.combat || { inCombat: false, enemies: [], advantage: 'neutral' };
   const logs = parsed.logs || [];
+  const guardAudits = Array.isArray(parsed.guardAudits) ? cloneDeep(parsed.guardAudits) : [];
 
   const aiModel =
     parsed.aiModel && VALID_AI_MODELS.has(parsed.aiModel) ? parsed.aiModel : 'gemini-3.5-flash-lite';
+  const aiThinkingLevel = resolveThinkingLevelForModel(aiModel, parsed.aiThinkingLevel);
   const activeTimelineId = parsed.activeTimelineId || 'trunk';
   const timelineSnapshots = parsed.timelineSnapshots ? cloneDeep(parsed.timelineSnapshots) : {};
   const timelineDagState = parsed.timelineDagState ? cloneDeep(parsed.timelineDagState) : null;
@@ -143,6 +151,7 @@ export function hydrateSessionStatePayload(
       storySummary,
       quests,
       combat,
+      guardAudits,
       existingSnapshot: undefined
     });
   }
@@ -162,7 +171,9 @@ export function hydrateSessionStatePayload(
     storySummary,
     quests,
     combat,
+    guardAudits,
     aiModel,
+    aiThinkingLevel,
     activeTimelineId,
     timelineSnapshots,
     timelineDagState,
@@ -185,6 +196,7 @@ export interface HydratedBranchSnapshotResult {
   storySummary: string;
   quests: Record<string, QuestState>;
   combat: CombatState;
+  guardAudits: GuardAuditRecord[];
 }
 
 export function hydrateBranchSnapshotPayload(
@@ -202,6 +214,7 @@ export function hydrateBranchSnapshotPayload(
   const storySummary = snap.storySummary || fallbackSummary;
   const quests = cloneDeep(snap.quests || {});
   const combat = cloneDeep(snap.combat || { inCombat: false, enemies: [], advantage: 'neutral' });
+  const guardAudits = Array.isArray(snap.guardAudits) ? cloneDeep(snap.guardAudits) : [];
 
   const topo = resolveHydratedNpcTopology(
     chronicle,
@@ -228,7 +241,8 @@ export function hydrateBranchSnapshotPayload(
     activeLoreKeys,
     storySummary,
     quests,
-    combat
+    combat,
+    guardAudits
   };
 }
 
@@ -251,7 +265,9 @@ export async function loadInitialStoriesAndSessionFromDb(
     let legacyRecord: { id: string; state: unknown } | undefined;
     try {
       legacyRecord = await db.engineState.get('guardian_engine_state');
-    } catch {}
+    } catch {
+      /* ignore legacy store read failures */
+    }
 
     const defaultId = 'story_default_sandbox';
     if (legacyRecord?.state && typeof legacyRecord.state === 'object') {
@@ -284,7 +300,7 @@ export async function persistSessionStateToDb(
   db: GameDatabase,
   currentId: string,
   sessionPayload: StorySessionData
-): Promise<StoryMetadata[]> {
+): Promise<StoryMetadata[] | null> {
   await db.sessions.put({ id: currentId, state: sessionPayload });
 
   const existingMeta = await db.stories.get(currentId);
@@ -344,7 +360,9 @@ export async function deleteStoryRecordInDb(
   try {
     const safeId = storyId.replace(/[^a-zA-Z0-9_-]/g, '_');
     globalThis.indexedDB?.deleteDatabase(`Guardian_Engine_${safeId}`);
-  } catch {}
+  } catch {
+    /* ignore IndexedDB cleanup failures */
+  }
 
   const nextStory = all.find(s => s.id !== storyId);
   const updatedStories = await db.stories.orderBy('lastPlayedAt').reverse().toArray();

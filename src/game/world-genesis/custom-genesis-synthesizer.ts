@@ -1,5 +1,5 @@
 import type { FactionState, NpcScheduleArchetype, NpcState, QuestState } from '../game-state.types';
-import { capitalizeWords, type WorldGenesisOutput } from './world-archetype-presets';
+import { capitalizeWords, type WorldGenesisOutput } from './world-genesis.types';
 import {
   enrichNpcProfileDefaults,
   extractBuildingAnchor,
@@ -13,6 +13,126 @@ export type CustomWorldDomain =
   | 'scifi_cyber_modern'
   | 'court_politics_dynasty'
   | 'martial_fantasy_adventure';
+
+export const STRANGER_DEFAULT_TRUST = 35;
+export const ACQUAINTANCE_DEFAULT_TRUST = 50;
+export const FRIEND_DEFAULT_TRUST = 70;
+export const HOSTILE_DEFAULT_TRUST = 25;
+
+export interface CustomNpcTrustContextInput {
+  explicitTrust?: number | undefined;
+  npcName?: string | undefined;
+  peran?: string | undefined;
+  kepribadian?: string | undefined;
+  tujuan?: string | undefined;
+  aktivitas?: string | undefined;
+  lokasi?: string | undefined;
+  mcLocation?: string | undefined;
+  mcName?: string | undefined;
+  mcBackground?: string | undefined;
+  worldSetting?: string | undefined;
+  prologuePrompt?: string | undefined;
+  scheduleArchetype?: NpcScheduleArchetype | undefined;
+}
+
+const NEVER_MET_OR_STRANGER_REGEX =
+  /\b(?:belum\s+(?:pernah\s+)?(?:bertemu|kenal|mengenal|berjumpa|saling\s+kenal)|tidak\s+(?:saling\s+)?(?:kenal|mengenal|pernah\s+bertemu)|tak\s+dikenal|orang\s+asing|sosok\s+asing|baru\s+(?:pertama\s+kali\s+)?(?:melihat|bertemu|tiba)|rumor\s+tentang|kabar\s+tentang|dari\s+kejauhan|stranger|never\s+met)\b/i;
+
+const HOSTILE_OR_RIVAL_REGEX =
+  /\b(?:musuh|rival|penjahat|pembunuh|pengancam|buronan|memusuhi|mengancam|bermusuhan|lawan)\b/i;
+
+const SUSPICIOUS_OR_COLD_REGEX = /\b(?:curiga|waspada|dingin|sinis|tegang)\b/i;
+
+const CLOSE_FAMILY_OR_FRIEND_REGEX =
+  /\b(?:keluarga|kerabat|adik|kakak|saudara|orang\s*tua|ibu|ayah|suami|istri|kekasih|pasangan|sahabat|teman\s+(?:dekat|lama|baik|masa\s+kecil)|teman|sobat|sekutu\s+setia|akrab)(?:ku|mu|nya)?\b/i;
+
+const ACQUAINTANCE_OR_ALLY_REGEX =
+  /\b(?:rekan|partner|pendamping|sekutu|guru|master|mentor|pembimbing|kenalan|asisten|murid|tetangga)(?:ku|mu|nya)?\b/i;
+
+function extractClausesMentioningName(text: string | undefined, npcName: string | undefined): string {
+  const raw = (text || '').trim();
+  const name = (npcName || '').trim();
+  if (!raw || name.length < 2) return '';
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const nameRegex = new RegExp(String.raw`\b${escaped}\b`, 'i');
+  return raw
+    .split(/[.!?;]+|\b(?:sementara|sedangkan|namun|tetapi)\b/i)
+    .map(c => c.trim())
+    .filter(c => c.length > 0 && nameRegex.test(c))
+    .join(' ');
+}
+
+function looseLocationMatch(locA: string | undefined, locB: string | undefined): boolean {
+  const a = (locA || '').toLowerCase().trim();
+  const b = (locB || '').toLowerCase().trim();
+  if (!a || !b) return true;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
+/**
+ * Menginferensi skor kepercayaan (Trust) awal NPC custom secara kontekstual.
+ * Jika belum pernah bertemu atau tidak ada konteks pertemanan/keluarga/rekan di profil maupun lore dunia,
+ * NPC dimulai pada baseline netral-asing (35), bukan 70.
+ */
+export function inferInitialCustomNpcTrust(input: CustomNpcTrustContextInput): number {
+  if (typeof input.explicitTrust === 'number' && Number.isFinite(input.explicitTrust)) {
+    return Math.max(0, Math.min(100, Math.round(input.explicitTrust)));
+  }
+
+  const npcOwnText = [input.peran, input.kepribadian, input.tujuan, input.aktivitas]
+    .filter(Boolean)
+    .join(' ');
+
+  const scopedWorldClauses = [
+    extractClausesMentioningName(input.prologuePrompt, input.npcName),
+    extractClausesMentioningName(input.mcBackground, input.npcName),
+    extractClausesMentioningName(input.worldSetting, input.npcName)
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const combinedSignal = `${npcOwnText} ${scopedWorldClauses}`.trim();
+  if (!combinedSignal) {
+    return STRANGER_DEFAULT_TRUST;
+  }
+
+  if (NEVER_MET_OR_STRANGER_REGEX.test(combinedSignal)) {
+    return STRANGER_DEFAULT_TRUST;
+  }
+
+  if (HOSTILE_OR_RIVAL_REGEX.test(combinedSignal)) {
+    return 20;
+  }
+  if (SUSPICIOUS_OR_COLD_REGEX.test(combinedSignal)) {
+    return HOSTILE_DEFAULT_TRUST;
+  }
+
+  const mcName = (input.mcName || '').trim();
+  const escapedMc = mcName ? mcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+  const hasTogetherWithMc =
+    /\b(?:ditemani|bersama\s+(?:aku|saya|mc))\b/i.test(combinedSignal) ||
+    (escapedMc.length > 0 && new RegExp(String.raw`\bbersama\s+${escapedMc}\b`, 'i').test(combinedSignal));
+
+  if (CLOSE_FAMILY_OR_FRIEND_REGEX.test(combinedSignal) || hasTogetherWithMc) {
+    if (
+      /\b(?:keluarga|adik|kakak|suami|istri|kekasih|sahabat|teman\s+(?:dekat|lama|baik|masa\s+kecil))(?:ku|mu|nya)?\b/i.test(
+        combinedSignal
+      )
+    ) {
+      return 75;
+    }
+    return FRIEND_DEFAULT_TRUST;
+  }
+
+  if (
+    ACQUAINTANCE_OR_ALLY_REGEX.test(combinedSignal) ||
+    (input.scheduleArchetype === 'companion' && looseLocationMatch(input.lokasi, input.mcLocation))
+  ) {
+    return ACQUAINTANCE_DEFAULT_TRUST;
+  }
+
+  return STRANGER_DEFAULT_TRUST;
+}
 
 export interface ExtractedPrologueNpc {
   key: string;
@@ -157,9 +277,9 @@ export function extractPrologueCustomNpcs(
     if (m[1]) registerCandidate(m[1]);
   }
 
-  // Pola 2: Subjek kata kerja aksi karakter ("Aiko yang sedang...", "Aiko duduk...", "Hana merapikan...", "Kael berdiri...")
+  // Pola 2: Subjek kata kerja aksi karakter ("Aiko yang sedang...", "Aiko duduk...", "Hana merapikan...", "Vael yang berdiri...")
   const subjectActionRegex =
-    /\b([A-Z][a-z]{2,15})\s+(?:yang\s+sedang|sedang|duduk|berdiri|menyeduh|merapikan|menatap|tersenyum|membaca|memegang|menyiapkan|menunggu|berjalan|memasak|berbicara|berkata|bertanya|menjaga)/g;
+    /\b([A-Z][a-z]{2,15})\s+(?:yang\s+(?:sedang\s+)?|sedang\s+)?(?:duduk|berdiri|menyeduh|merapikan|menatap|tersenyum|membaca|memegang|menyiapkan|menunggu|berjalan|memasak|berbicara|berkata|bertanya|menjaga)/g;
 
   while ((m = subjectActionRegex.exec(prompt)) !== null) {
     if (m[1]) registerCandidate(m[1]);
@@ -177,7 +297,7 @@ export function extractPrologueCustomNpcs(
       clauses.find(c => c.toLowerCase().includes(nameLower)) || prompt;
 
     // Ekstrak aktivitas kontekstual dari klausa tempat nama NPC tersebut muncul
-    let activity = `Berada di ${canonicalLoc} bersama ${mcName}.`;
+    let activity = `Berada di ${canonicalLoc}.`;
     const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const afterNameMatch = new RegExp(
       String.raw`\b${escapedName}\s+(?:yang\s+)?(?:sedang\s+)?([^,.;!?]{6,90})`,
@@ -194,43 +314,70 @@ export function extractPrologueCustomNpcs(
     }
 
     const clauseLower = matchingClause.toLowerCase();
-    let trust = 60;
-    let mood = 'Tenang dan perhatian';
-    let peran = `Penghuni & Kerabat ${buildingAnchor}`;
-    let kepribadian = 'Tenang, perhatian, dan peka terhadap keadaan sekitar';
-    let tujuan = `Menjalani aktivitas bersama ${mcName} dan menjaga keharmonisan di ${buildingAnchor}`;
-    let gayaBicara = 'Natural, hangat, dan santun';
-
-    if (/\b(?:adik|kakak|istri|suami|keluarga|kerabat)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
-      peran = `Keluarga & Penghuni ${buildingAnchor}`;
-    } else if (/\b(?:rekan|partner|pendamping|sekutu)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
-      peran = `Rekan Seperjalanan ${mcName}`;
-    } else if (/\b(?:sahabat|teman)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
-      peran = `Sahabat Dekat ${mcName}`;
-    } else if (/\b(?:guru|master|mentor)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
-      peran = `Mentor & Pembimbing di ${buildingAnchor}`;
-    }
-
-    if (
-      /\b(?:adik|kakak|sahabat|teman|istri|suami|kekasih|hangat|ramah|tersenyum|menyeduh|merapikan|membantu|akrab|setia|peduli)(?:ku|mu|nya)?\b/i.test(
+    const isNeverMet = NEVER_MET_OR_STRANGER_REGEX.test(clauseLower);
+    const isHostile = HOSTILE_OR_RIVAL_REGEX.test(clauseLower) || SUSPICIOUS_OR_COLD_REGEX.test(clauseLower);
+    const hasWarmCompanionCue =
+      !isNeverMet &&
+      !isHostile &&
+      (/\b(?:adik|kakak|sahabat|teman|istri|suami|kekasih|keluarga|kerabat|akrab|setia)(?:ku|mu|nya)?\b/i.test(
         clauseLower
-      )
-    ) {
-      trust = 75;
-      mood = 'Ramah dan hangat';
-      kepribadian = 'Hangat, telaten, dan peduli pada kenyamanan sekitar';
-      gayaBicara = 'Akrab, lembut, dan penuh perhatian';
-    } else if (
-      /\b(musuh|rival|curiga|waspada|dingin|mengancam|menghadang|marah|tegang|lawan)\b/i.test(
+      ) ||
+        /\b(?:bersama|ditemani)\b/i.test(clauseLower) &&
+          /\b(?:hangat|ramah|tersenyum|menyeduh|bersantai|membantu|peduli)\b/i.test(clauseLower));
+    const hasAcquaintanceCue =
+      !isNeverMet &&
+      !isHostile &&
+      /\b(?:rekan|partner|pendamping|sekutu|guru|master|mentor|menemui|menghampiri|menyapa|berbincang|berbicara\s+dengan|membantu)(?:ku|mu|nya)?\b/i.test(
         clauseLower
-      )
-    ) {
-      trust = 25;
+      );
+
+    let trust = STRANGER_DEFAULT_TRUST;
+    let mood = 'Netral';
+    let peran = `Tokoh di ${canonicalLoc}`;
+    let kepribadian = 'Tenang, mandiri, dan menjaga privasi';
+    let tujuan = `Menjalani aktivitasnya di ${canonicalLoc}`;
+    let gayaBicara = 'Sopan namun berjarak';
+
+    if (isNeverMet) {
+      trust = STRANGER_DEFAULT_TRUST;
+      mood = 'Netral';
+      peran = `Sosok Asing di ${canonicalLoc}`;
+      kepribadian = 'Tenang, menjaga jarak, dan belum saling mengenal';
+      tujuan = `Menjalani urusannya sendiri di ${canonicalLoc}`;
+      gayaBicara = 'Sopan namun berjarak';
+    } else if (isHostile) {
+      trust = HOSTILE_OR_RIVAL_REGEX.test(clauseLower) ? 20 : HOSTILE_DEFAULT_TRUST;
       mood = 'Waspada dan dingin';
       peran = `Sosok Waspada di ${canonicalLoc}`;
       kepribadian = 'Tajam, berhati-hati, dan tidak mudah percaya';
-      tujuan = `Menguji niat ${mcName} di ${canonicalLoc}`;
+      tujuan = `Mengawasi gerak-gerik ${mcName} di ${canonicalLoc}`;
       gayaBicara = 'Tegas, singkat, dan penuh kewaspadaan';
+    } else if (hasWarmCompanionCue) {
+      trust = 75;
+      mood = 'Ramah dan hangat';
+      if (/\b(?:adik|kakak|istri|suami|keluarga|kerabat)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
+        peran = `Keluarga & Penghuni ${buildingAnchor}`;
+      } else if (/\b(?:sahabat|teman)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
+        peran = `Sahabat Dekat ${mcName}`;
+      } else {
+        peran = `Penghuni & Kerabat ${buildingAnchor}`;
+      }
+      kepribadian = 'Hangat, telaten, dan peduli pada kenyamanan sekitar';
+      tujuan = `Menjalani aktivitas bersama ${mcName} dan menjaga keharmonisan di ${buildingAnchor}`;
+      gayaBicara = 'Akrab, lembut, dan penuh perhatian';
+    } else if (hasAcquaintanceCue) {
+      trust = ACQUAINTANCE_DEFAULT_TRUST;
+      mood = 'Tenang dan sopan';
+      if (/\b(?:rekan|partner|pendamping|sekutu)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
+        peran = `Rekan Seperjalanan ${mcName}`;
+      } else if (/\b(?:guru|master|mentor)(?:ku|mu|nya)?\b/i.test(clauseLower)) {
+        peran = `Mentor & Pembimbing di ${buildingAnchor}`;
+      } else {
+        peran = `Kenalan di ${buildingAnchor}`;
+      }
+      kepribadian = 'Tenang, perhatian, dan peka terhadap keadaan sekitar';
+      tujuan = `Beraktivitas dan berinteraksi di ${buildingAnchor}`;
+      gayaBicara = 'Natural, ramah seperlunya, dan santun';
     }
 
     const draftNpc: NpcState = {
@@ -393,27 +540,27 @@ export function synthesizeCustomWorldGenesis(
         nama: elderName,
         lokasi: `Sekitar ${buildingAnchor}`,
         aktivitas: `Menyapa warga sekitar dan memperhatikan ketenangan lingkungan ${buildingAnchor}.`,
-        mood: 'Ramah dan bijaksana',
+        mood: 'Tenang dan sopan',
         faksi: neighborFaction,
-        trust: 60
+        trust: STRANGER_DEFAULT_TRUST
       },
       {
         key: 'NPC_LOCAL_MERCHANT',
         nama: merchantName,
         lokasi: `Pusat Pertokoan ${worldToken}`,
-        aktivitas: 'Menata kebutuhan harian warga dan berbagi kabar lingkungan.',
-        mood: 'Bersahabat',
+        aktivitas: 'Menata kebutuhan harian warga dan melayani pembeli.',
+        mood: 'Sopan sebatas niaga',
         faksi: merchantFaction,
-        trust: 55
+        trust: STRANGER_DEFAULT_TRUST
       },
       {
         key: 'NPC_LOCAL_CARETAKER',
         nama: caretakerName,
         lokasi: `Jalur Masuk ${buildingAnchor}`,
         aktivitas: `Merawat ketertiban dan kebersihan jalan di sekitar ${buildingAnchor}.`,
-        mood: 'Tenang dan sopan',
+        mood: 'Tenang dan netral',
         faksi: neighborFaction,
-        trust: 55
+        trust: STRANGER_DEFAULT_TRUST
       }
     ];
   } else if (domain === 'mystery_investigation') {
@@ -455,49 +602,109 @@ export function synthesizeCustomWorldGenesis(
         aktivitas: `Menelaah berkas petunjuk awal dan mengawasi situasi di ${canonicalLoc}.`,
         mood: 'Fokus dan analitis',
         faksi: bureauFaction,
-        trust: 55
+        trust: STRANGER_DEFAULT_TRUST
       },
       {
         key: 'NPC_STREET_INFORMANT',
         nama: informantName,
         lokasi: `Sudut Jalan ${safeLoc}`,
         aktivitas: 'Mengamati pergerakan orang-orang mencurigakan sambil mencatat kabar angin.',
-        mood: 'Waspada dan cerdik',
+        mood: 'Waspada dan berjarak',
         faksi: informantFaction,
-        trust: 45
+        trust: 30
       },
       {
         key: 'NPC_CIVIC_ARCHIVIST',
         nama: archivistName,
         lokasi: `Ruang Catatan ${safeLoc}`,
         aktivitas: 'Merapikan dokumen riwayat wilayah dan laporan kejadian terbaru.',
-        mood: 'Teliti',
+        mood: 'Teliti dan formal',
         faksi: civicFaction,
-        trust: 50
+        trust: STRANGER_DEFAULT_TRUST
+      }
+    ];
+  } else if (domain === 'court_politics_dynasty') {
+    const courtFactionName = `Dewan Bangsawan ${worldToken}`;
+    const palaceGuardName = `Garda Istana ${safeLoc}`;
+    const archiveGuildName = `Persekutuan Niaga & Arsip ${titleToken}`;
+    primaryFactionName = courtFactionName;
+
+    const leadGuard = `Komandan ${locToken}`;
+    const leadCouncil = `Penasihat ${worldToken}`;
+    const leadGuild = `Bendahara ${titleToken}`;
+
+    factions = {
+      [courtFactionName]: {
+        name: courtFactionName,
+        description: `Majelis penasihat dan bangsawan yang merumuskan kebijakan serta diplomasi di ${safeWorld}.`,
+        reputation: 15,
+        leader: leadCouncil
+      },
+      [palaceGuardName]: {
+        name: palaceGuardName,
+        description: `Kesatuan pengawal resmi yang menjaga protokol dan keamanan lingkungan ${safeLoc}.`,
+        reputation: 10,
+        leader: leadGuard
+      },
+      [archiveGuildName]: {
+        name: archiveGuildName,
+        description: `Perkumpulan pengelola perbendaharaan, niaga resmi, dan dokumen diplomatik.`,
+        reputation: 10,
+        leader: leadGuild
+      }
+    };
+
+    fallbackNpcs = [
+      {
+        key: 'NPC_LOCAL_GUARD',
+        nama: leadGuard,
+        lokasi: canonicalLoc,
+        aktivitas: `Mengawasi protokol keamanan dan memeriksa tamu di ${canonicalLoc}.`,
+        mood: 'Tegas dan formal',
+        faksi: palaceGuardName,
+        trust: STRANGER_DEFAULT_TRUST
+      },
+      {
+        key: 'NPC_COURT_COUNSELOR',
+        nama: leadCouncil,
+        lokasi: `Balai Pertemuan ${buildingAnchor}`,
+        aktivitas: `Meninjau surat diplomatik dan agenda dewan wilayah ${safeWorld}.`,
+        mood: 'Tenang dan berjarak',
+        faksi: courtFactionName,
+        trust: STRANGER_DEFAULT_TRUST
+      },
+      {
+        key: 'NPC_LOCAL_MERCHANT',
+        nama: leadGuild,
+        lokasi: `Paviliun Niaga ${buildingAnchor}`,
+        aktivitas: 'Memeriksa catatan logistik dan pasokan resmi wilayah.',
+        mood: 'Teliti dan formal',
+        faksi: archiveGuildName,
+        trust: STRANGER_DEFAULT_TRUST
       }
     ];
   } else {
-    const authorityFactionName = `Otoritas Penjaga ${safeLoc}`;
-    const underworldFactionName = `Sindikat Bayangan ${safeWorld}`;
-    const guildFactionName = `Persekutuan Pedagang & Pengelana`;
+    const authorityFactionName = `Garda Perbatasan ${safeLoc}`;
+    const explorerFactionName = `Serikat Pemandu & Penjelajah ${worldToken}`;
+    const guildFactionName = `Persekutuan Pedagang & Pengrajin`;
     primaryFactionName = guildFactionName;
 
-    const leadAuthority = `Komandan ${locToken}`;
-    const leadUnderworld = `Gembong ${worldToken}`;
+    const leadAuthority = `Kapten Penjaga ${locToken}`;
+    const leadScout = `Pemandu ${worldToken}`;
     const leadGuild = `Ketua Serikat ${titleToken}`;
 
     factions = {
       [authorityFactionName]: {
         name: authorityFactionName,
-        description: `Garda penegak hukum dan penjaga ketertiban di wilayah ${safeLoc}.`,
+        description: `Regu penjaga ketertiban dan jalur masuk di wilayah ${safeLoc}.`,
         reputation: 10,
         leader: leadAuthority
       },
-      [underworldFactionName]: {
-        name: underworldFactionName,
-        description: `Faksi bawah tanah yang mengincar pengaruh kekuasaan di sepanjang ${safeWorld}.`,
-        reputation: -20,
-        leader: leadUnderworld
+      [explorerFactionName]: {
+        name: explorerFactionName,
+        description: `Komunitas pemandu rute, pembuat peta, dan penjelajah yang mengenal medan ${safeWorld}.`,
+        reputation: 15,
+        leader: leadScout
       },
       [guildFactionName]: {
         name: guildFactionName,
@@ -512,28 +719,28 @@ export function synthesizeCustomWorldGenesis(
         key: 'NPC_LOCAL_GUARD',
         nama: leadAuthority,
         lokasi: canonicalLoc,
-        aktivitas: `Mengawasi ketertiban dan kedatangan orang asing di ${canonicalLoc}.`,
+        aktivitas: `Mengawasi ketertiban pos gerbang dan memantau pendatang di ${canonicalLoc}.`,
         mood: 'Tegas dan siaga',
         faksi: authorityFactionName,
-        trust: 50
+        trust: STRANGER_DEFAULT_TRUST
       },
       {
         key: 'NPC_LOCAL_MERCHANT',
         nama: leadGuild,
         lokasi: canonicalLoc,
-        aktivitas: 'Menata barang perbekalan dan bertukar kabar dengan para pengelana.',
-        mood: 'Ramah dan cerdik',
+        aktivitas: 'Menata barang perbekalan dan melayani pengunjung yang lewat.',
+        mood: 'Netral dan cekatan',
         faksi: guildFactionName,
-        trust: 60
+        trust: STRANGER_DEFAULT_TRUST
       },
       {
-        key: 'NPC_SHADOW_OPERATIVE',
-        nama: `Operatif ${worldToken}`,
-        lokasi: `Perbatasan ${buildingAnchor}`,
-        aktivitas: 'Mengamati situasi dari sudut tersembunyi.',
-        mood: 'Mencurigakan',
-        faksi: underworldFactionName,
-        trust: 20
+        key: 'NPC_ROUTE_GUIDE',
+        nama: leadScout,
+        lokasi: `Gerbang Utama ${buildingAnchor}`,
+        aktivitas: `Memeriksa peta jalur terbaru dan kondisi rute di sekitar ${buildingAnchor}.`,
+        mood: 'Sigap dan netral',
+        faksi: explorerFactionName,
+        trust: STRANGER_DEFAULT_TRUST
       }
     ];
   }
@@ -589,13 +796,16 @@ export function synthesizeCustomWorldGenesis(
         faksi: customNpc.faksi,
         status: 'Healthy'
       },
-      safeLoc
+      safeLoc,
+      customNpc.trust
     );
     initialTrust[customNpc.nama] = customNpc.trust;
     knowledgeGraph[customNpc.nama] = [
       customNpc.fact,
       `Kepribadian: ${customNpc.kepribadian}. Tujuan: ${customNpc.tujuan}.`,
-      `Memiliki hubungan awal (Trust ${customNpc.trust}/100) dengan ${safeMc}.`
+      customNpc.trust < 40
+        ? `Belum saling mengenal secara pribadi dengan ${safeMc} (Asing, Trust ${customNpc.trust}/100).`
+        : `Memiliki hubungan awal (Trust ${customNpc.trust}/100) dengan ${safeMc}.`
     ];
   }
 
@@ -619,7 +829,8 @@ export function synthesizeCustomWorldGenesis(
           faksi: fb.faksi,
           status: 'Healthy'
         },
-        safeLoc
+        safeLoc,
+        fb.trust
       );
       initialTrust[fb.nama] = fb.trust;
     }

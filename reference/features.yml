@@ -18,7 +18,7 @@ feature_registry:
     capabilities: "Timeline branches, lore graph, topology and homology views."
   - name: "Narrative settings"
     entry: "src/components/game/SystemModal.tsx"
-    capabilities: "AI model, default/interactive-novel template, custom narrative style, system panels."
+    capabilities: "AI model, default/interactive-novel template, and custom narrative style."
   - name: "Game engine"
     entry: "src/game/engine.service.ts; src/game/game-state.service.ts; src/game/chronos-engine.service.ts"
     capabilities: "Turn processing, state transitions, character/NPC simulation, story persistence, timeline logic."
@@ -40,5 +40,5 @@ work_guidance:
   - "Do not describe a feature as server-synchronized; story data currently persists in the visitor's browser."
 verification:
   - "Confirm every listed entry path exists with rg --files before relying on an inventory change."
-  - "Run the affected feature's existing tests; use bunx vitest run for the complete suite when practical."
+  - "Run the affected feature's existing tests; use npm test (npx vitest run) for the complete suite when practical."
 child_graph_index: []

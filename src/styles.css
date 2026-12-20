@@ -165,7 +165,7 @@
 @theme {
   /* 60-30 Neutral & Structural Surfaces: Midnight Blue (#2c3e50), Wet Asphalt (#34495e), Asbestos (#7f8c8d), Concrete (#95a5a6), Silver (#bdc3c7), Clouds (#ecf0f1) */
   --color-zinc-950: #303030; /* grey app surface */
-  --color-zinc-900: #2c3e50;
+  --color-zinc-900: #262626;
   --color-zinc-800: #4a4a4a;
   --color-zinc-700: #46607a;
   --color-zinc-600: #95a5a6;
@@ -357,13 +357,13 @@
 }
 
 html {
-  font-size: 13px;
+  font-size: 15px;
   -webkit-text-size-adjust: 100%;
 }
 
 @media (min-width: 1280px) {
   html {
-    font-size: 13.5px;
+    font-size: 15.5px;
   }
 }
 

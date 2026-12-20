@@ -5,8 +5,8 @@ import { GameStateService } from "@/game/game-state.service";
 import { resolveItemInfo } from "@/game/item-system";
 import {
   type NpcTrustDisplay,
-  getEffectiveGearBonuses,
 } from "@/game/character/character.types";
+import { useGearBonuses } from "./local-controls";
 
 export function CharacterProfile({
   onToast,
@@ -20,13 +20,7 @@ export function CharacterProfile({
   const [personalityControl, setPersonalityControl] = useState<string>("");
   const [backgroundControl, setBackgroundControl] = useState<string>("");
   const [goalControl, setGoalControl] = useState<string>("");
-  const gearBonuses = (() => {
-    gameState.stateVersion();
-    return getEffectiveGearBonuses(
-      gameState.mcState.equipped,
-      gameState.mcState.inventory,
-    );
-  })();
+  const gearBonuses = useGearBonuses(gameState);
 
   function getPlayerName(): string {
     gameState.stateVersion();
@@ -83,7 +77,7 @@ export function CharacterProfile({
   }
 
   function getPlayerExp(): number {
-    return gameState.mcState.exp ?? 35;
+    return gameState.mcState.exp ?? 0;
   }
 
   function getPlayerMaxExp(): number {
@@ -243,7 +237,7 @@ export function CharacterProfile({
         trustObj[displayName] === undefined &&
         trustObj[npcKey] === undefined
       ) {
-        trustObj[displayName] = 50;
+        trustObj[displayName] = 35;
       }
     }
 
@@ -261,10 +255,10 @@ export function CharacterProfile({
           ? rawVal
           : typeof rawVal === "string"
             ? Number.parseInt(rawVal, 10)
-            : 50;
-      const clamped = Number.isNaN(num) ? 50 : Math.min(100, Math.max(0, num));
+            : 35;
+      const clamped = Number.isNaN(num) ? 35 : Math.min(100, Math.max(0, num));
 
-      let tier = "Netral";
+      let tier = "Asing / Netral";
       let badgeClass = "text-zinc-400";
       let barColor = "bg-zinc-500";
 
@@ -278,9 +272,13 @@ export function CharacterProfile({
         barColor = "bg-teal-500";
       } else if (clamped >= 40) {
         tier = "Kenalan";
+        badgeClass = "text-zinc-300";
+        barColor = "bg-zinc-400";
+      } else if (clamped >= 30) {
+        tier = "Asing / Netral";
         badgeClass = "text-zinc-400";
         barColor = "bg-zinc-500";
-      } else if (clamped >= 20) {
+      } else if (clamped >= 15) {
         tier = "Waspada";
         badgeClass = "text-amber-400";
         barColor = "bg-amber-500";
@@ -362,7 +360,7 @@ export function CharacterProfile({
               >
                 <h2
                   className={[
-                    "text-lg sm:text-xl font-bold tracking-tight text-zinc-100 truncate",
+                    "text-lg sm:text-xl font-bold text-zinc-100 truncate",
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -376,7 +374,7 @@ export function CharacterProfile({
                   }}
                   title="Ubah Nama & Gelar Karakter"
                   className={[
-                    "p-1 text-zinc-500 hover:text-emerald-400 transition-colors shrink-0",
+                    "p-1.5 text-zinc-400 hover:text-emerald-400 transition-colors shrink-0",
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -543,7 +541,7 @@ export function CharacterProfile({
               .join(" ")}
           >
             <h3
-              className={["text-xs font-semibold text-zinc-300 tracking-tight"]
+              className={["text-xs font-semibold text-zinc-200"]
                 .filter(Boolean)
                 .join(" ")}
             >
@@ -557,7 +555,7 @@ export function CharacterProfile({
                     quickConsumeFood();
                   }}
                   className={[
-                    "text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 whitespace-nowrap",
+                    "py-1 px-1.5 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 whitespace-nowrap",
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -817,7 +815,7 @@ export function CharacterProfile({
               .join(" ")}
           >
             <h3
-              className={["text-xs font-semibold text-zinc-300 tracking-tight"]
+              className={["text-xs font-semibold text-zinc-200"]
                 .filter(Boolean)
                 .join(" ")}
             >
@@ -973,7 +971,7 @@ export function CharacterProfile({
                           }}
                           title="Ajak bicara di Chronicle"
                           className={[
-                            "text-[11px] text-zinc-400 hover:text-emerald-400 transition-colors flex items-center gap-1 whitespace-nowrap",
+                            "py-1 px-1.5 text-[11px] text-zinc-400 hover:text-emerald-400 transition-colors flex items-center gap-1 whitespace-nowrap",
                           ]
                             .filter(Boolean)
                             .join(" ")}
@@ -1007,27 +1005,6 @@ export function CharacterProfile({
                               >
                                 {npc.faction}
                               </span>
-                            </>
-                          ) : (
-                            <></>
-                          )}
-                          {false ? (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className={["text-zinc-700"]
-                                  .filter(Boolean)
-                                  .join(" ")}
-                              >
-                                ·
-                              </span>
-                            </>
-                          ) : (
-                            <></>
-                          )}
-                          {false ? (
-                            <>
-                              <span>{npc.location}</span>
                             </>
                           ) : (
                             <></>

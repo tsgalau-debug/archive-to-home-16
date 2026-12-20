@@ -22,8 +22,16 @@ export function EngineLog() {
       .replaceAll("'", "&#39;");
     return escaped
       .replaceAll(
-        /(\[.*?\])/g,
+        /(\[(?:Decisions Guard|Scene Sync|Isolasi Epistemik|Temporal Guard)\])/g,
+        '<span class="text-sky-400 font-semibold">$1</span>',
+      )
+      .replaceAll(
+        /(\[(?!(?:Decisions Guard|Scene Sync|Isolasi Epistemik|Temporal Guard)\]).*?\])/g,
         '<span class="text-emerald-400 font-semibold">$1</span>',
+      )
+      .replaceAll(
+        /(Pelanggaran terdeteksi|beralih ke guard deterministik|regenerasi giliran 1x)/gi,
+        '<span class="text-amber-400 font-semibold">$1</span>',
       )
       .replaceAll(
         /(Error|Memori Ditolak|Gagal)/gi,
@@ -33,26 +41,28 @@ export function EngineLog() {
 
   return (
     <div className="h-full bg-zinc-950 text-zinc-300 font-mono flex flex-col overflow-hidden">
-      <div className="h-9 px-4 sm:px-6 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-950 shrink-0 text-xs">
-        <div className="flex items-center gap-2 font-sans">
-          <Icon
-            className="text-[14px] w-[14px] h-[14px] text-emerald-400"
-            name="terminal"
-          />
-          <span className="font-semibold text-zinc-200 tracking-tight">
-            Riwayat Eksekusi Sistem
+      <div className="h-9 px-4 sm:px-6 border-b border-zinc-800/80 bg-zinc-950 shrink-0 text-xs">
+        <div className="max-w-5xl w-full mx-auto h-full flex items-center justify-between">
+          <div className="flex items-center gap-2 font-sans">
+            <Icon
+              className="text-[14px] w-[14px] h-[14px] text-emerald-400"
+              name="terminal"
+            />
+            <span className="font-semibold text-zinc-200">
+              Riwayat Eksekusi Sistem
+            </span>
+          </div>
+          <span className="text-[11px] text-zinc-500 tabular-nums">
+            {gameState.logs.length} Baris
           </span>
         </div>
-        <span className="text-[11px] text-zinc-500 tabular-nums">
-          {gameState.logs.length} Baris
-        </span>
       </div>
 
       <div
         ref={scrollContainer}
         className="flex-1 overflow-y-auto px-4 sm:px-6 py-3 divide-y divide-zinc-900/80 tabular-nums"
       >
-        <div className="max-w-[1440px] w-full mx-auto divide-y divide-zinc-900/80">
+        <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-900/80">
           {gameState.logs.map((log, index) => {
             return (
               <Fragment key={index}>

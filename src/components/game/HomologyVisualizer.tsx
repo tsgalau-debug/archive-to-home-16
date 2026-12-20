@@ -52,21 +52,22 @@ export function HomologyVisualizer() {
 
 return (<>
 
-    <div className="bg-zinc-950 text-zinc-200 flex flex-col divide-y divide-zinc-800/80">
+    <div className="bg-zinc-950 text-zinc-200 flex flex-col divide-y divide-zinc-800/80 max-w-5xl w-full mx-auto">
 
       <div className="pb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Icon className="text-amber-400 text-[15px] w-[15px] h-[15px] shrink-0" name="hub" />
-          <h3 className="text-xs font-semibold text-zinc-100 tracking-tight truncate">Topological State Sync & Homology Tracking</h3>
+          <h3 className="text-xs font-semibold text-zinc-100 truncate">Topological State Sync &amp; Homology Tracking</h3>
           <span aria-hidden="true" className="text-zinc-700 hidden sm:inline select-none">·</span>
           <span className="text-[11px] text-zinc-500 font-mono hidden sm:inline">Vietoris-Rips Complex · Betti β₀/β₁</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/50">
-            β₀: {homology()?.betti0 ?? 0} (Klaster)
+        <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums">
+          <span className="text-amber-300 font-semibold">
+            β₀: {homology()?.betti0 ?? 0} <span className="text-zinc-500 font-normal">(Klaster)</span>
           </span>
-          <span className="px-2 py-0.5 rounded-sm text-[11px] font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
-            β₁: {homology()?.betti1 ?? 0} (Cavity/Loop)
+          <span aria-hidden="true" className="text-zinc-700">·</span>
+          <span className="text-cyan-300 font-semibold">
+            β₁: {homology()?.betti1 ?? 0} <span className="text-zinc-500 font-normal">(Cavity/Loop)</span>
           </span>
         </div>
       </div>
@@ -113,7 +114,7 @@ return (<>
               <p className="text-xs">Belum ada NPC aktif dalam turn ini untuk dipetakan.</p>
             </div>
           </> : <>
-            <svg className="w-full h-[280px]" viewBox="0 0 400 280">
+            <svg className="w-full h-[300px]" viewBox="0 0 400 280">
               <defs>
                 
                 <filter id="glow-loop" x="-20%" y="-20%" width="140%" height="140%">
@@ -169,7 +170,7 @@ return (<>
 
               
               {(homology()!.simplices0).map((vertex) => <Fragment key={vertex.id}>
-                {(() => { const pos = getNodePos(vertex.id); return <>
+                {(() => { const pos = getNodePos(vertex.id); const labelAbove = pos.y < 110; return <>
                 <g className="cursor-pointer group" onClick={() => { setSelectedNpc(vertex); }}>
                   
                   {selectedNpc?.id === vertex.id && <>
@@ -186,16 +187,22 @@ return (<>
                     cx={pos.x}
                     cy={pos.y}
                     r="10"
-                    className="fill-neutral-900 stroke-emerald-400 group-hover:stroke-amber-300 transition-colors"
+                    className="fill-zinc-900 stroke-emerald-400 group-hover:stroke-amber-300 transition-colors"
                     strokeWidth="2.5"
                   />
                   
                   
                   <text
                     x={pos.x}
-                    y={pos.y + 18}
+                    y={labelAbove ? pos.y - 17 : pos.y + 21}
                     textAnchor="middle"
-                    className="fill-neutral-300 text-[10px] font-medium tracking-tight pointer-events-none drop-shadow"
+                    style={{
+                      paintOrder: "stroke",
+                      stroke: "#242424",
+                      strokeWidth: "3px",
+                      strokeLinejoin: "round",
+                    }}
+                    className="fill-zinc-200 text-[10px] font-medium pointer-events-none"
                   >
                     {vertex.name}
                   </text>
@@ -220,11 +227,11 @@ return (<>
               </> : <>
                 {(homology()!.formations).map((form) => <Fragment key={form.title}>
                   <div
-                    className={"p-2 rounded border text-xs flex flex-col gap-0.5 " + (getFormationClass(form.severity))}
+                    className={"p-2.5 rounded-sm border text-xs flex flex-col gap-0.5 " + (getFormationClass(form.severity))}
                   >
-                    <div className="flex items-center justify-between font-semibold">
+                    <div className="flex items-center justify-between font-semibold gap-2">
                       <span>{form.title}</span>
-                      <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.2 rounded bg-black/40">
+                      <span className="text-[10px] font-mono uppercase tracking-wider opacity-80 shrink-0">
                         Dim {form.dimension}
                       </span>
                     </div>
@@ -242,21 +249,21 @@ return (<>
               Persistent Homology Lifetime (ε Filtration)
             </span>
 
-            <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1">
               {!homology()?.persistenceDiagram?.length ? <>
                 <p className="text-xs text-zinc-500 italic">Belum ada fitur persisten.</p>
               </> : <>
                 {(homology()!.persistenceDiagram).map((bar) => <Fragment key={bar.featureName}>
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between text-[10px] text-zinc-400">
-                      <span className="truncate max-w-[180px]">{bar.featureName}</span>
-                      <span className="font-mono text-zinc-300">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+                      <span className="truncate min-w-0 flex-1">{bar.featureName}</span>
+                      <span className="font-mono text-zinc-300 shrink-0 tabular-nums">
                         [{bar.birth.toFixed(2)} → {bar.death >= 1.0 ? '∞' : bar.death.toFixed(2)}]
                       </span>
                     </div>
-                    <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden relative">
+                    <div className="w-full bg-zinc-900 h-1 overflow-hidden relative">
                       <div
-                        className={"h-full rounded-full transition-all " + (bar.dimension === 0 ? 'bg-amber-500' : 'bg-cyan-400')}
+                        className={"h-full transition-all " + (bar.dimension === 0 ? 'bg-amber-500' : 'bg-cyan-400')}
                         style={{ marginLeft: (bar.birth * 100) + "%", width: ((bar.death - bar.birth) * 100) + "%" }}
                       ></div>
                     </div>

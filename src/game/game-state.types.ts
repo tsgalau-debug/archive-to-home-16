@@ -88,6 +88,32 @@ export interface ChronicleEntry {
   combat_updates?: CombatState;
   query_lore_keys?: string[];
   update_story_summary?: string;
+  witnesses?: string[] | undefined;
+  sceneLocation?: string | undefined;
+  sceneWeekday?: string | undefined;
+  visibility?: 'private' | 'local' | 'public' | undefined;
+}
+
+export interface GuardAuditRecord {
+  id: string;
+  turnNumber: number;
+  timestamp: number;
+  mode: 'decisions-api' | 'deterministic-fallback';
+  status: 'passed' | 'reconciled' | 'regenerated' | 'fallback_passed' | 'fallback_reconciled';
+  regenerated: boolean;
+  leakDetected: boolean;
+  presenceMismatchDetected: boolean;
+  temporalViolationDetected?: boolean | undefined;
+  leakProbability?: number | undefined;
+  presenceProbability?: number | undefined;
+  temporalProbability?: number | undefined;
+  severityScore?: number | undefined;
+  recommendedRepair?: string | undefined;
+  currentDayLabel?: string | undefined;
+  reconciledNpcs: string[];
+  witnesses: string[];
+  privateEventCount: number;
+  notes: string[];
 }
 
 export interface FactionState {
@@ -229,6 +255,7 @@ export interface TimelineBranchSnapshot {
   forkTurn?: number | undefined;
   parentTimelineId?: string | null | undefined;
   ancestorSnapshot?: TimelineAncestorSnapshot | undefined;
+  guardAudits?: GuardAuditRecord[] | undefined;
 }
 
 export interface StorySessionData {
@@ -245,10 +272,12 @@ export interface StorySessionData {
   quests: Record<string, QuestState>;
   combat: CombatState;
   aiModel?: string | undefined;
+  aiThinkingLevel?: string | undefined;
   activeTimelineId?: string | undefined;
   timelineSnapshots?: Record<string, TimelineBranchSnapshot> | undefined;
   timelineDagState?: unknown | undefined;
   rlPolicySnapshot?: unknown | undefined;
+  guardAudits?: GuardAuditRecord[] | undefined;
 }
 
 

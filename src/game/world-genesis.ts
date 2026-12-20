@@ -11,13 +11,20 @@ import {
   inferNpcRoleArchetype,
   generateDynamicNpcSchedule,
   generateNpcSchedulesMap,
-  resolveScheduleSlotForHour
+  resolveScheduleSlotForHour,
+  enrichNpcProfileDefaults
 } from './world-genesis/npc-schedule-synthesizer';
 import {
   inferCustomWorldDomain,
   extractPrologueCustomNpcs,
   resolveContextualStartingInventory,
-  synthesizeCustomWorldGenesis
+  synthesizeCustomWorldGenesis,
+  inferInitialCustomNpcTrust,
+  STRANGER_DEFAULT_TRUST,
+  ACQUAINTANCE_DEFAULT_TRUST,
+  FRIEND_DEFAULT_TRUST,
+  HOSTILE_DEFAULT_TRUST,
+  type CustomNpcTrustContextInput
 } from './world-genesis/custom-genesis-synthesizer';
 
 export * from './world-genesis/world-archetype-presets';
@@ -25,6 +32,7 @@ export * from './world-genesis/npc-schedule-synthesizer';
 export * from './world-genesis/custom-genesis-synthesizer';
 export {
   type WorldGenesisOutput,
+  type CustomNpcTrustContextInput,
   generateYamatoGenesis,
   generateKageGenesis,
   generateArcaneAuralisGenesis,
@@ -37,7 +45,12 @@ export {
   inferCustomWorldDomain,
   extractPrologueCustomNpcs,
   resolveContextualStartingInventory,
-  synthesizeCustomWorldGenesis
+  synthesizeCustomWorldGenesis,
+  inferInitialCustomNpcTrust,
+  STRANGER_DEFAULT_TRUST,
+  ACQUAINTANCE_DEFAULT_TRUST,
+  FRIEND_DEFAULT_TRUST,
+  HOSTILE_DEFAULT_TRUST
 };
 
 /**
@@ -68,7 +81,7 @@ export function generateWorldGenesis(payload: CreateStoryPayload): WorldGenesisO
   ) {
     output = generateYamatoGenesis(mcName, mcTitle, worldSetting, locationName, weapon);
   } else if (
-    // 2. Archetype: Bayangan Klan Kage (Shinobi / Feudal Shadow)
+    // 2. Archetype: Lembah Kabut Kage (Shinobi)
     primaryContext.includes('kage') ||
     fullContext.includes('klan kage') ||
     fullContext.includes('shinobi') ||
@@ -132,38 +145,67 @@ export function generateWorldGenesis(payload: CreateStoryPayload): WorldGenesisO
       if (!npcName) continue;
       const cleanKey = 'NPC_CUSTOM_' + npcName.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
       const npcLoc = (rawNpc.lokasi || locationName).trim();
-      const npcAct = (rawNpc.aktivitas || `Berada di ${npcLoc} bersama ${mcName}.`).trim();
       const npcFaction = (rawNpc.faksi || primaryFaction).trim();
-      const npcTrust = typeof rawNpc.trust === 'number' && !Number.isNaN(rawNpc.trust)
-        ? Math.max(0, Math.min(100, Math.round(rawNpc.trust)))
-        : 65;
-
-      output.npcStates[cleanKey] = {
-        nama: npcName,
-        peran: rawNpc.peran?.trim() || undefined,
-        role: rawNpc.peran?.trim() || undefined,
-        kepribadian: rawNpc.kepribadian?.trim() || undefined,
-        personality: rawNpc.kepribadian?.trim() || undefined,
-        deskripsiFisik: typeof rawNpc.deskripsiFisik === 'string' ? rawNpc.deskripsiFisik.trim() || undefined : undefined,
-        tujuan: rawNpc.tujuan?.trim() || undefined,
-        goal: rawNpc.tujuan?.trim() || undefined,
-        gaya_bicara: rawNpc.gaya_bicara?.trim() || undefined,
-        voiceStyle: rawNpc.gaya_bicara?.trim() || undefined,
-        scheduleArchetype: rawNpc.scheduleArchetype,
+      const npcTrust = inferInitialCustomNpcTrust({
+        explicitTrust: rawNpc.trust,
+        npcName,
+        peran: rawNpc.peran,
+        kepribadian: rawNpc.kepribadian,
+        tujuan: rawNpc.tujuan,
+        aktivitas: rawNpc.aktivitas,
         lokasi: npcLoc,
-        location: npcLoc,
-        aktivitas: npcAct,
-        activity: npcAct,
-        mood: 'Tenang dan perhatian',
-        faksi: npcFaction,
-        faction: npcFaction,
-        status: 'Healthy'
-      };
+        mcLocation: locationName,
+        mcName,
+        mcBackground: payload.mcBackground,
+        worldSetting,
+        prologuePrompt: prompt,
+        scheduleArchetype: rawNpc.scheduleArchetype
+      });
+      const npcAct = (rawNpc.aktivitas || `Berada di ${npcLoc}.`).trim();
+      const npcMood =
+        npcTrust >= 60 ? 'Tenang dan ramah' : npcTrust < 30 ? 'Waspada' : 'Netral';
+
+      const npcState = enrichNpcProfileDefaults(
+        {
+          nama: npcName,
+          peran: rawNpc.peran?.trim() || undefined,
+          role: rawNpc.peran?.trim() || undefined,
+          kepribadian: rawNpc.kepribadian?.trim() || undefined,
+          personality: rawNpc.kepribadian?.trim() || undefined,
+          deskripsiFisik:
+            typeof rawNpc.deskripsiFisik === 'string'
+              ? rawNpc.deskripsiFisik.trim() || undefined
+              : undefined,
+          tujuan: rawNpc.tujuan?.trim() || undefined,
+          goal: rawNpc.tujuan?.trim() || undefined,
+          gaya_bicara: rawNpc.gaya_bicara?.trim() || undefined,
+          voiceStyle: rawNpc.gaya_bicara?.trim() || undefined,
+          scheduleArchetype: rawNpc.scheduleArchetype,
+          lokasi: npcLoc,
+          location: npcLoc,
+          aktivitas: npcAct,
+          activity: npcAct,
+          mood: npcMood,
+          faksi: npcFaction,
+          faction: npcFaction,
+          status: 'Healthy'
+        },
+        locationName,
+        npcTrust
+      );
+
+      output.npcStates[cleanKey] = npcState;
       output.initialTrust[npcName] = npcTrust;
       output.knowledgeGraph[npcName] = [
-        `${npcName} (${rawNpc.peran || 'Tokoh Penting'}) berada di ${npcLoc}: ${npcAct}`,
-        rawNpc.kepribadian ? `Kepribadian: ${rawNpc.kepribadian}.` : `Memiliki relasi awal (Trust ${npcTrust}/100) dengan ${mcName}.`,
-        ...(typeof rawNpc.deskripsiFisik === 'string' && rawNpc.deskripsiFisik.trim() ? [`Penampilan fisik ${npcName}: ${rawNpc.deskripsiFisik.trim()}`] : [])
+        `${npcName} (${npcState.peran || 'Tokoh Lokal'}) berada di ${npcLoc}: ${npcAct}`,
+        rawNpc.kepribadian
+          ? `Kepribadian: ${rawNpc.kepribadian}.`
+          : npcTrust < 40
+            ? `Belum saling mengenal secara pribadi dengan ${mcName} (Asing, Trust ${npcTrust}/100).`
+            : `Memiliki relasi awal (Trust ${npcTrust}/100) dengan ${mcName}.`,
+        ...(typeof rawNpc.deskripsiFisik === 'string' && rawNpc.deskripsiFisik.trim()
+          ? [`Penampilan fisik ${npcName}: ${rawNpc.deskripsiFisik.trim()}`]
+          : [])
       ];
       if (!output.activeLoreKeys.includes(npcName)) {
         output.activeLoreKeys.push(npcName);

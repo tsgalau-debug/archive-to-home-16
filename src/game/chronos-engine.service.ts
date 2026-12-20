@@ -12,11 +12,21 @@ import {
 export class ChronosEngineService {
   gameState = inject(GameStateService);
   private lastHour: number | null = null;
+  private lastDay: number | null = null;
 
   constructor() {
-    if (this.gameState.mcState?.time) {
-      this.lastHour = Math.floor(this.parseTime(this.gameState.mcState.time) / 60) % 24;
-    }
+    this.syncBaseline();
+    this.gameState.registerStateReloadHook?.(() => this.syncBaseline());
+  }
+
+  public syncBaseline(): void {
+    this.lastHour = this.gameState.mcState?.time
+      ? Math.floor(this.parseTime(this.gameState.mcState.time) / 60) % 24
+      : null;
+    this.lastDay =
+      typeof this.gameState.mcState?.day === 'number' && Number.isFinite(this.gameState.mcState.day)
+        ? this.gameState.mcState.day
+        : null;
   }
 
   // Time format: "HH:MM"
@@ -157,14 +167,24 @@ export class ChronosEngineService {
     const currentHour = Math.floor(currentMins / 60) % 24;
     let nextMins = currentMins + safeMinutes;
     
-    // Day rollover (supports multi-day jumps)
+    // Day rollover (supports multi-day jumps and day === 0 normalization)
+    const prevDay =
+      typeof this.gameState.mcState.day === 'number' && Number.isFinite(this.gameState.mcState.day)
+        ? this.gameState.mcState.day
+        : 1;
     if (nextMins >= 24 * 60) {
       const daysElapsed = Math.floor(nextMins / (24 * 60));
-      if (this.gameState.mcState.day) {
-        this.gameState.mcState.day += daysElapsed;
-      }
+      const baseDay = prevDay > 0 ? prevDay : 1;
+      this.gameState.mcState.day = baseDay + daysElapsed;
       nextMins = nextMins % (24 * 60);
     }
+
+    const currentDay =
+      typeof this.gameState.mcState.day === 'number' && Number.isFinite(this.gameState.mcState.day)
+        ? this.gameState.mcState.day
+        : prevDay;
+    const dayChanged =
+      (this.lastDay !== null && this.lastDay !== currentDay) || currentDay !== prevDay;
 
     const nextHour = Math.floor(nextMins / 60) % 24;
     const explicitPrevHour =
@@ -174,20 +194,23 @@ export class ChronosEngineService {
     const hourChanged =
       (explicitPrevHour !== null && explicitPrevHour !== nextHour) ||
       (this.lastHour !== null && this.lastHour !== nextHour) ||
-      (currentHour !== nextHour);
+      (currentHour !== nextHour) ||
+      dayChanged;
 
     this.gameState.mcState.time = this.formatTime(nextMins);
 
-    if (minutes > 0 || hourChanged) {
+    if (safeMinutes > 0 || hourChanged) {
       this.gameState.logs.push(`[Chronos] Waktu berlalu. Sekarang jam ${this.gameState.mcState.time}`);
       this.lastHour = nextHour;
-    } else if (this.lastHour === null) {
-      this.lastHour = nextHour;
+      this.lastDay = currentDay;
+    } else {
+      if (this.lastHour === null) this.lastHour = nextHour;
+      if (this.lastDay === null) this.lastDay = currentDay;
     }
 
     this.simulateWorldEvents(
       hourChanged,
-      minutes,
+      safeMinutes,
       nextHour,
       nextMins,
       options?.activeSceneNpcNames,

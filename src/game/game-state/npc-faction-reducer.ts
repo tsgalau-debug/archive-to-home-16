@@ -276,7 +276,8 @@ export function applyCustomNpcUpsert(
       status: prev?.status || 'Healthy',
       _fromSchedule: false
     },
-    baseLoc
+    baseLoc,
+    payload.trust
   );
 
   const nextNpcStates: Record<string, NpcState> = {
@@ -326,8 +327,12 @@ export function mergeFactionUpdates(
 
   for (const faction of newFactions) {
     if (faction && faction.name) {
-      const oldRep = nextFactions[faction.name]?.reputation ?? 0;
-      const newRep = typeof faction.reputation === 'number' ? faction.reputation : oldRep;
+      const oldRepRaw = nextFactions[faction.name]?.reputation ?? 0;
+      const oldRep = Number.isFinite(oldRepRaw) ? Math.max(-100, Math.min(100, oldRepRaw)) : 0;
+      const rawIncomingRep = typeof faction.reputation === 'number' ? faction.reputation : Number(faction.reputation);
+      const newRep = Number.isFinite(rawIncomingRep)
+        ? Math.max(-100, Math.min(100, Math.round(rawIncomingRep)))
+        : oldRep;
       const delta = newRep - oldRep;
       if (delta !== 0) {
         factionChanges[faction.name] = delta;

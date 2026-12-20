@@ -4,7 +4,7 @@ feature_registry:
   - "GameApp provides five views and opens story management/system dialogs."
   - "Story renders the chronicle, choices or custom action input, saved scroll position, and character detail drawer."
   - "Character and NpcMap render character/world data; EngineLog and RagDiagnostics expose engine diagnostics."
-  - "Timeline, graph, and homology visualizers are available from the system panels."
+  - "Timeline and homology visualizers live under RAG; the knowledge graph lives under Dunia & NPC; SystemModal handles settings."
 ui_layout_and_hierarchy:
   shell: "GameApp: compact top bar -> active view -> phone-only bottom navigation with safe-area handling."
   story: "Story header -> independently scrolling scenes -> latest-turn choices/action input; character names open a side drawer."
@@ -18,13 +18,15 @@ connected_system_paths:
 local_contracts:
   - "Read root AGENTS.yml, src/AGENTS.yml, and the UI reference before screen-level changes."
   - "Read project design memory before changing the app backdrop, story alignment, margins, or narrative typography."
+  - "Enforce one canonical place per feature: Story owns Chronicle/Misi/Tempur; Character owns Profile/Tas/Stats; NpcMap owns NPC/Faksi/KnowledgeGraph; EngineLog owns Log; RagDiagnostics owns Orchestrator/Homology/Timeline; SystemModal owns system settings only."
+  - "Never copy, mirror, or re-embed tabs/panels that already have a dedicated view (no cross-view tab switchers inside SystemModal or other dialogs); shortcuts must navigate to the canonical tab/sub-tab instead."
   - "Do not show NPC current location/activity as a dependable current fact in Character or World & NPC views."
   - "Preserve mobile viewport/safe-area behavior, action visibility rules, scroll restoration, and reduced-motion support."
   - "Use existing theme tokens and nearby controls; avoid introducing a separate palette or oversized card-header pattern."
 work_guidance:
   - "Keep controls and labels usable at phone widths; avoid horizontal overflow and clipped text."
   - "Keep narrative presentation distinct from compact sans-serif interface labels."
-  - "Keep interactions keyboard-accessible and provide labels for icon-only buttons."
+  - "Keep interactions keyboard-accessible, guard async story actions against concurrent execution, and provide labels for icon-only buttons."
 verification:
   - "Exercise the changed screen interaction in the live preview at phone and desktop sizes when applicable."
   - "Run associated tests if state/interaction logic changes; do not add styling snapshots as regression tests."

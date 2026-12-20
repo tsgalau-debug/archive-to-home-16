@@ -79,10 +79,16 @@ export class LoreEngineService {
   private _restoredStoryId = "";
   private _isReinitializing = false;
   private _pendingClearStore = false;
+  private _pendingSync = false;
+  private _skipNextLoadedSyncForStoryId: string | null = null;
 
   private async _syncFromLoadedGameState(): Promise<void> {
     if (this._isReinitializing) return;
     const storyId = this.gameState?.activeStoryId ? this.gameState.activeStoryId() : 'default';
+    if (this._skipNextLoadedSyncForStoryId === storyId) {
+      this._skipNextLoadedSyncForStoryId = null;
+      return;
+    }
     const persistedDag = this.gameState?.timelineDagState as TimelineDAGState | null;
     const persistedRl = this.gameState?.rlPolicySnapshot;
     if (
@@ -119,12 +125,18 @@ export class LoreEngineService {
         storyId: currentStoryId,
         timelineDagState,
         timelineSnapshots,
-        rlPolicySnapshot
+        rlPolicySnapshot,
+        activeLoreKeys: this.gameState?.activeLoreKeys ?? [],
+        knowledgeGraph: this.gameState?.knowledgeGraph ?? {}
       });
       if (res?.dag) {
         this.timelineState.set(res.dag);
       }
       this.isReady.set(true);
+      if (this._pendingSync) {
+        this._pendingSync = false;
+        await this.refreshDynamicContext();
+      }
     } catch (error) {
       console.warn("LoreEngineService worker init failed", error);
     }
@@ -149,18 +161,22 @@ export class LoreEngineService {
         timelineDagState,
         timelineSnapshots,
         rlPolicySnapshot,
-        clearStore: shouldClearStore
+        clearStore: shouldClearStore,
+        activeLoreKeys: this.gameState?.activeLoreKeys ?? [],
+        knowledgeGraph: this.gameState?.knowledgeGraph ?? {}
       });
       if (res?.dag) {
         this.timelineState.set(res.dag);
       } else {
         this.timelineState.set(null);
       }
+      this._skipNextLoadedSyncForStoryId = storyId;
       this.isReady.set(true);
+      this._pendingSync = false;
       await this.refreshDynamicContext();
     } catch (error) {
       console.warn("LoreEngineService worker reinitialize failed", error);
-      this.isReady.set(true);
+      this.isReady.set(false);
     } finally {
       this._isReinitializing = false;
     }
@@ -178,16 +194,22 @@ export class LoreEngineService {
     const kg = this.gameState.knowledgeGraph || {};
     const weights = this.gameState.knowledgeWeights || {};
     const kgCacheKey = Object.keys(kg)
-      .map((k) => `${k}:${(kg as Record<string,any[]>)[k]?.length || 0}`)
+      .sort()
+      .map((k) => `${k}:${((kg as Record<string, unknown[]>)[k] || []).join('\u0001')}`)
       .join(";");
     const weightCacheKey = Object.entries(weights)
+      .sort(([a], [b]) => a.localeCompare(b))
       .map(([wk, wv]) => `${wk}=${wv}`)
       .join(",");
     const npcKey = npcContext ? (npcContext.nama || npcContext.id || npcContext.archetype || "") : "";
     const activeTimeline = typeof this.gameState.activeTimelineId === 'function'
       ? this.gameState.activeTimelineId()
       : 'trunk';
-    const hash = `${activeTimeline}:${location}:${entities.sort().join(",")}:${tags.sort().join(",")}:${playerChoice}:${kgCacheKey}:${weightCacheKey}:${npcKey}`;
+    const sortedEntities = [...entities].sort().join(",");
+    const sortedTags = [...tags].sort().join(",");
+    const activeLoreKey = [...(this.gameState.activeLoreKeys || [])].sort().join(",");
+    const chronicleLen = this.gameState.chronicle?.length ?? 0;
+    const hash = `${activeTimeline}:${chronicleLen}:${location}:${sortedEntities}:${sortedTags}:${activeLoreKey}:${playerChoice}:${kgCacheKey}:${weightCacheKey}:${npcKey}`;
 
     if (hash === this.lastHash() && this.lastSnippet()) {
       return this.lastSnippet();
@@ -355,7 +377,7 @@ export class LoreEngineService {
       if (c.targetEntity) {
         const resolved = resolveTrustOrReputation(c.targetEntity);
         if (resolved.found) {
-          const t = resolved.value || 50;
+          const t = Number.isFinite(resolved.value) ? resolved.value : 50;
           const norm = (t - 50) / 50;
           score *= 1 + norm * 0.25;
         }
@@ -389,22 +411,26 @@ export class LoreEngineService {
   }
 
   async syncKnowledgeGraph(): Promise<void> {
-    /* No-op here, handled via refreshDynamicContext */
+    await this.refreshDynamicContext();
   }
 
   async syncEpisodicMemory(): Promise<void> {
-    /* No-op here, handled via refreshDynamicContext */
+    await this.refreshDynamicContext();
   }
 
   async refreshDynamicContext(): Promise<void> {
-    if (!this.isReady()) return;
+    if (!this.isReady() || this._isReinitializing) {
+      this._pendingSync = true;
+      return;
+    }
     const kg = this.gameState.knowledgeGraph;
     const stateExt = this.gameState as unknown as { knowledgeWeights?: Record<string, number> };
     const weights = stateExt.knowledgeWeights ?? {};
     const episodes = this.gameState.chronicle;
     const logs = this.gameState.logs;
+    const activeLoreKeys = this.gameState.activeLoreKeys ?? [];
 
-    await this.dispatch('sync', { kg, weights, episodes, logs });
+    await this.dispatch('sync', { kg, weights, episodes, logs, activeLoreKeys });
   }
 
   async destroyWorker(): Promise<void> {

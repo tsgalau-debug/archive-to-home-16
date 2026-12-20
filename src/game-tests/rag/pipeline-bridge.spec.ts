@@ -7,6 +7,7 @@ import {
   buildCooccurCSRFromDocTerms,
   rebuildPipelineFromIndexer
 } from '../../game/rag/pipeline-bridge';
+import { hashTerm } from './rag-test-helpers';
 
 function makeChunk(id: string, docId: string, text: string): IndexedChunk {
   const words = text.toLowerCase().match(/\b\w+\b/g) || [];
@@ -143,12 +144,6 @@ describe('PipelineBridge - Co-occurrence CSR & Pipeline Rebuild', () => {
       ['docB', 1],
     ]);
 
-    const hashTerm = (t: string) => {
-      let h = 0;
-      for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
-      return Math.abs(h);
-    };
-
     const cooccur = buildCooccurCSR(indexer, keyToNumericId, numTerms, numDocs, hashTerm);
 
     // Verify co-occurrences exist
@@ -201,12 +196,6 @@ describe('PipelineBridge - Co-occurrence CSR & Pipeline Rebuild', () => {
       ['docB', 1],
       ['docC', 2],
     ]);
-
-    const hashTerm = (t: string) => {
-      let h = 0;
-      for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
-      return Math.abs(h);
-    };
 
     const pipeline = new RetrievalPipeline(numTerms, numDocs, dim, 32, 10, 10, 3);
     const docFHRR = new Float32Array(numDocs * dim);

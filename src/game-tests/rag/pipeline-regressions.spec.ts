@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RetrievalPipeline } from '../../game/rag/hybrid-pipeline';
 import { rebuildPipelineFromIndexer } from '../../game/rag/pipeline-bridge';
+import { hashTerm } from './rag-test-helpers';
 import { BaseIndexer, DocumentHeader, IndexedChunk } from '../../game/rag/base-indexer';
 import { AgenticChunkOrchestrator, RetrievalStrategy, OrchestratorOutcome } from '../../game/rag/agentic-chunk-orchestrator';
 import { HolographicMemoryField } from '../../game/rag/holographic-memory';
@@ -39,11 +40,6 @@ describe('Regression-Aware Verification: Core System Invariants', () => {
       await indexer.indexDocument({ id: 'docA', chunkIds: ['c1'], metadata: {} } as DocumentHeader, [chunk1]);
 
       const keyToNumericId = new Map<string, number>([['docA', 0]]);
-      const hashTerm = (t: string) => {
-        let h = 0;
-        for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
-        return Math.abs(h);
-      };
 
       const pipeline = new RetrievalPipeline(numTerms, numDocs, dim, numBits, 10, 10, 3);
       pipeline.fingerprints = new Uint32Array(numDocs * 1);

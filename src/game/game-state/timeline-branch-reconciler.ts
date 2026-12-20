@@ -2,6 +2,7 @@ import type {
   TimelineAncestorSnapshot,
   TimelineBranchSnapshot
 } from '../game-state.types';
+import { countInventoryItems } from './mc-progression-reducer';
 
 export function cloneDeep<T>(obj: T): T {
   if (obj === undefined || obj === null) return obj;
@@ -56,9 +57,35 @@ export function reconcileThreeWayBranchMerge(
     const ancestor = branchSnap.ancestorSnapshot;
     const forkLen = ancestor?.chronicleLength ?? 0;
 
-    // 1. Reconcile Chronicle: append branch episodes created after forkTurn
-    const branchNewEntries = branchSnap.chronicle.slice(forkLen);
+    // 1. Reconcile Chronicle: preserve shared prefix (including nested forks merged to trunk) and append branch episodes without duplicating already-merged turns
+    const turnSignature = (entry: TimelineBranchSnapshot['chronicle'][number]) =>
+      JSON.stringify({
+        narrative: entry?.narrative ?? '',
+        blocks: entry?.narrative_blocks ?? null,
+        time: entry?.mc_state?.time ?? null,
+        day: entry?.mc_state?.day ?? null
+      });
+    let sliceStart = 0;
+    const maxShared = Math.min(forkLen, targetSnap.chronicle.length, branchSnap.chronicle.length);
+    while (
+      sliceStart < maxShared &&
+      turnSignature(targetSnap.chronicle[sliceStart]!) === turnSignature(branchSnap.chronicle[sliceStart]!)
+    ) {
+      sliceStart++;
+    }
+    const mergedCounts = new Map<string, number>();
+    for (const existing of targetSnap.chronicle.slice(sliceStart)) {
+      const sig = turnSignature(existing);
+      mergedCounts.set(sig, (mergedCounts.get(sig) ?? 0) + 1);
+    }
+    const branchNewEntries = branchSnap.chronicle.slice(sliceStart);
     for (const entry of branchNewEntries) {
+      const sig = turnSignature(entry);
+      const alreadyCount = mergedCounts.get(sig) ?? 0;
+      if (alreadyCount > 0) {
+        mergedCounts.set(sig, alreadyCount - 1);
+        continue;
+      }
       const clonedEntry = cloneDeep(entry);
       targetSnap.chronicle.push(clonedEntry);
     }
@@ -165,35 +192,77 @@ export function reconcileThreeWayBranchMerge(
         const deltaTarget = (tFac.reputation ?? 0) - (aFac.reputation ?? 0);
         if (deltaBranch !== 0 && deltaTarget === 0) {
           tFac.reputation = Math.max(-100, Math.min(100, (tFac.reputation ?? 0) + deltaBranch));
-        } else if (deltaBranch !== 0 && !trunkPriority) {
-          tFac.reputation = bFac.reputation;
+        } else if (deltaBranch !== 0 && deltaTarget !== 0) {
+          tFac.reputation = trunkPriority
+            ? Math.max(-100, Math.min(100, tFac.reputation ?? 0))
+            : Math.max(-100, Math.min(100, (aFac.reputation ?? 0) + deltaTarget + deltaBranch));
         }
+      } else if (!trunkPriority) {
+        targetSnap.factions[fKey] = cloneDeep(bFac);
       }
     }
 
-    // 5. Reconcile MC State (Inventory additions, Trust deltas, Level/EXP progression)
-    const ancestorInv = new Set(ancestor?.mcState?.inventory || []);
-    const targetInv = new Set(targetSnap.mcState.inventory || []);
-    for (const item of branchSnap.mcState.inventory || []) {
-      if (!ancestorInv.has(item) && !targetInv.has(item)) {
-        targetSnap.mcState.inventory = [...(targetSnap.mcState.inventory || []), item];
-        targetInv.add(item);
+    // 5. Reconcile MC State (Count-aware Inventory multiset delta, Trust deltas, Level/EXP progression)
+    const ancestorCounts = countInventoryItems(ancestor?.mcState?.inventory || []);
+    const branchCounts = countInventoryItems(branchSnap.mcState.inventory || []);
+    const nextInv = [...(targetSnap.mcState.inventory || [])];
+    const targetCounts = countInventoryItems(nextInv);
+
+    for (const [item, bCount] of branchCounts.entries()) {
+      const aCount = ancestorCounts.get(item) ?? 0;
+      const tCount = targetCounts.get(item) ?? 0;
+      const branchAdded = bCount - aCount;
+      if (branchAdded > 0) {
+        const targetAdded = tCount - aCount;
+        const toAdd =
+          targetAdded <= 0
+            ? branchAdded
+            : trunkPriority
+              ? Math.max(0, branchAdded - targetAdded)
+              : branchAdded;
+        for (let i = 0; i < toAdd; i++) {
+          nextInv.push(item);
+        }
       }
     }
+    for (const [item, aCount] of ancestorCounts.entries()) {
+      const bCount = branchCounts.get(item) ?? 0;
+      const branchRemoved = aCount - bCount;
+      if (branchRemoved > 0) {
+        const tCount = targetCounts.get(item) ?? 0;
+        if (tCount === aCount || !trunkPriority) {
+          let leftToRemove = branchRemoved;
+          for (let i = nextInv.length - 1; i >= 0 && leftToRemove > 0; i--) {
+            if (nextInv[i] === item) {
+              nextInv.splice(i, 1);
+              leftToRemove--;
+            }
+          }
+        }
+      }
+    }
+    targetSnap.mcState.inventory = nextInv;
 
     const branchTrust = branchSnap.mcState.trust || {};
     const ancestorTrust = ancestor?.mcState?.trust || {};
     const targetTrust = { ...(targetSnap.mcState.trust || {}) };
     for (const [k, bVal] of Object.entries(branchTrust)) {
-      const bNum = Number(bVal) || 0;
-      const aNum = ancestorTrust[k] !== undefined ? (Number(ancestorTrust[k]) || 0) : bNum;
-      const tNum = targetTrust[k] !== undefined ? (Number(targetTrust[k]) || 0) : aNum;
+      const bParsed = Number(bVal);
+      const bNum = Number.isFinite(bParsed) ? bParsed : 0;
+      const aRaw = ancestorTrust[k];
+      const hasAncestor = aRaw !== undefined;
+      const aParsed = hasAncestor ? Number(aRaw) : bNum;
+      const aNum = Number.isFinite(aParsed) ? aParsed : bNum;
+      const tRaw = targetTrust[k];
+      const hasTarget = tRaw !== undefined;
+      const tParsed = hasTarget ? Number(tRaw) : aNum;
+      const tNum = Number.isFinite(tParsed) ? tParsed : aNum;
       const delta = bNum - aNum;
       if (delta !== 0) {
         if (tNum === aNum || !trunkPriority) {
           targetTrust[k] = Math.max(0, Math.min(100, tNum + delta));
         }
-      } else if (targetTrust[k] === undefined) {
+      } else if (!hasTarget || (!hasAncestor && !trunkPriority)) {
         targetTrust[k] = bNum;
       }
     }
@@ -208,6 +277,16 @@ export function reconcileThreeWayBranchMerge(
       targetSnap.storySummary = branchSnap.storySummary;
     }
   }
+
+  const existingAudits = new Set((targetSnap.guardAudits || []).map((a) => a.id));
+  const mergedAudits = [...(targetSnap.guardAudits || [])];
+  for (const audit of branchSnap?.guardAudits || []) {
+    if (audit?.id && !existingAudits.has(audit.id)) {
+      existingAudits.add(audit.id);
+      mergedAudits.push(cloneDeep(audit));
+    }
+  }
+  targetSnap.guardAudits = mergedAudits.slice(-50);
 
   const cohPct = (((mergeResult?.finalCoherence ?? 1) * 100)).toFixed(1);
   targetSnap.logs = [

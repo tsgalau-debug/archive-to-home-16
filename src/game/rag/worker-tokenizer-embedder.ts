@@ -9,10 +9,12 @@ export interface EmbeddingProof {
 }
 
 const WORKER_EMBED_CACHE_MAX = 512;
+const REMOTE_EMBED_MAX_CHARS = 50_000;
 const _workerEmbedCache = new Map<
   string,
   { vector: Float32Array; source: "remote" | "fallback"; degraded: boolean }
 >();
+const _inFlightRemoteRequests = new Map<string, Promise<EmbeddingProof>>();
 let _remoteQuotaCooldownUntil = 0;
 
 function _getCachedProof(
@@ -49,6 +51,7 @@ function _setCachedProof(
 export function _resetWorkerEmbeddingCircuitBreaker(): void {
   _remoteQuotaCooldownUntil = 0;
   _workerEmbedCache.clear();
+  _inFlightRemoteRequests.clear();
 }
 
 export function _canonicalTokens(input: string | string[]): string[] {
@@ -122,7 +125,8 @@ export function _textToVector(text: string, dim = 768): Float32Array {
  * Semantic Token + Character N-Gram + Bigram Random Indexing (`encodeSemanticFallbackVector`)
  * so that indexing static lore, knowledge graph facts, episodes, and logs never burns
  * Gemini API quota or suffers from vector-space mismatch.
- * When `useRemoteApi = true`, probes `/api/embed` with a Quota Circuit Breaker and LRU cache.
+ * When `useRemoteApi = true`, probes `/api/embed` with a Quota Circuit Breaker,
+ * concurrent in-flight deduplication, and LRU cache.
  */
 export async function _getEmbeddingProof(
   text: string,
@@ -130,14 +134,19 @@ export async function _getEmbeddingProof(
   useRemoteApi = false
 ): Promise<EmbeddingProof> {
   const start = performance.now();
-  const cacheKey = `${useRemoteApi ? "rem" : "loc"}:${dim}:${text}`;
+  const normalizedText = typeof text === "string" ? text.trim() : "";
+  const cacheKey = `${useRemoteApi ? "rem" : "loc"}:${dim}:${normalizedText}`;
   const cached = _getCachedProof(cacheKey, start);
   if (cached) {
     return cached;
   }
 
-  if (!useRemoteApi) {
-    const localVec = _textToVector(text, dim);
+  if (
+    !useRemoteApi ||
+    normalizedText.length === 0 ||
+    normalizedText.length > REMOTE_EMBED_MAX_CHARS
+  ) {
+    const localVec = _textToVector(normalizedText, dim);
     _setCachedProof(cacheKey, localVec, "fallback", false);
     return {
       vector: localVec,
@@ -155,7 +164,7 @@ export async function _getEmbeddingProof(
     origin.startsWith("null") ||
     Date.now() < _remoteQuotaCooldownUntil
   ) {
-    const fallbackVec = _textToVector(text, dim);
+    const fallbackVec = _textToVector(normalizedText, dim);
     _setCachedProof(cacheKey, fallbackVec, "fallback", true);
     return {
       vector: fallbackVec,
@@ -165,30 +174,81 @@ export async function _getEmbeddingProof(
     };
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 1500);
+  const existingInFlight = _inFlightRemoteRequests.get(cacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
 
-  try {
-    const response = await fetch(`${origin}/api/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    if (!response.ok) {
-      _remoteQuotaCooldownUntil = Date.now() + 60_000;
-      throw new Error(`Embedding request failed with status ${response.status}`);
-    }
-    const data = await response.json();
-    if (data?.degraded === true) {
-      const serverCooldown =
-        typeof data.quotaCooldownUntil === "number" &&
-        data.quotaCooldownUntil > Date.now()
-          ? data.quotaCooldownUntil
-          : Date.now() + 5 * 60_000;
-      _remoteQuotaCooldownUntil = serverCooldown;
-      const fallbackVec = _textToVector(text, dim);
+  const requestPromise = (async (): Promise<EmbeddingProof> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 1500);
+
+    try {
+      const response = await fetch(`${origin}/api/embed`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: normalizedText }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        if (response.status !== 400) {
+          let nextCooldown = Date.now() + 60_000;
+          try {
+            const errBody = await response.json();
+            if (
+              typeof errBody?.quotaCooldownUntil === "number" &&
+              errBody.quotaCooldownUntil > Date.now()
+            ) {
+              nextCooldown = errBody.quotaCooldownUntil;
+            } else if (
+              typeof errBody?.retryAfterMs === "number" &&
+              errBody.retryAfterMs > 0
+            ) {
+              nextCooldown = Date.now() + errBody.retryAfterMs;
+            }
+          } catch {
+            // Ignore non-JSON error payloads
+          }
+          _remoteQuotaCooldownUntil = nextCooldown;
+        }
+        throw new Error(`Embedding request failed with status ${response.status}`);
+      }
+      const data = await response.json();
+      if (data?.degraded === true) {
+        const serverCooldown =
+          typeof data.quotaCooldownUntil === "number" &&
+          data.quotaCooldownUntil > Date.now()
+            ? data.quotaCooldownUntil
+            : Date.now() + 5 * 60_000;
+        _remoteQuotaCooldownUntil = serverCooldown;
+        const fallbackVec = _textToVector(normalizedText, dim);
+        _setCachedProof(cacheKey, fallbackVec, "fallback", true);
+        return {
+          vector: fallbackVec,
+          source: "fallback",
+          degraded: true,
+          latencyMs: performance.now() - start,
+        };
+      }
+      if (
+        data?.embedding &&
+        Array.isArray(data.embedding) &&
+        data.embedding.length === dim
+      ) {
+        const remoteVec = new Float32Array(data.embedding);
+        _setCachedProof(cacheKey, remoteVec, "remote", false);
+        return {
+          vector: remoteVec,
+          source: "remote",
+          degraded: false,
+          latencyMs: performance.now() - start,
+        };
+      }
+      throw new Error("Invalid embedding response format");
+    } catch {
+      clearTimeout(timeoutId);
+      const fallbackVec = _textToVector(normalizedText, dim);
       _setCachedProof(cacheKey, fallbackVec, "fallback", true);
       return {
         vector: fallbackVec,
@@ -196,34 +256,12 @@ export async function _getEmbeddingProof(
         degraded: true,
         latencyMs: performance.now() - start,
       };
+    } finally {
+      _inFlightRemoteRequests.delete(cacheKey);
     }
-    if (
-      data?.embedding &&
-      Array.isArray(data.embedding) &&
-      data.embedding.length === dim
-    ) {
-      const remoteVec = new Float32Array(data.embedding);
-      _setCachedProof(cacheKey, remoteVec, "remote", false);
-      return {
-        vector: remoteVec,
-        source: "remote",
-        degraded: false,
-        latencyMs: performance.now() - start,
-      };
-    }
-    throw new Error("Invalid embedding response format");
-  } catch {
-    clearTimeout(timeoutId);
-    if (_remoteQuotaCooldownUntil <= Date.now()) {
-      _remoteQuotaCooldownUntil = Date.now() + 60_000;
-    }
-    const fallbackVec = _textToVector(text, dim);
-    _setCachedProof(cacheKey, fallbackVec, "fallback", true);
-    return {
-      vector: fallbackVec,
-      source: "fallback",
-      degraded: true,
-      latencyMs: performance.now() - start,
-    };
-  }
+  })();
+
+  _inFlightRemoteRequests.set(cacheKey, requestPromise);
+  return requestPromise;
 }
+

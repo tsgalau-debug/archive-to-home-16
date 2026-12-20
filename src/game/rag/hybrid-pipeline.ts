@@ -242,6 +242,15 @@ export class RetrievalPipeline {
 
     for (let d = 0; d < this.numDocs; d++) {
       const dOff = d * this.dim;
+      let hasNonZero = false;
+      for (let k = 0; k < this.dim; k++) {
+        if (docFHRR[dOff + k] !== 0) {
+          hasNonZero = true;
+          break;
+        }
+      }
+      if (!hasNonZero) continue;
+
       const hOff = d * this.words;
       for (let b = 0; b < this.numBits; b++) {
         let dot = 0;

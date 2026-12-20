@@ -27,11 +27,12 @@ local_contracts:
   - "Every AGENTS.yml and reference/*.yml uses the unified schema: purpose, ownership, feature_registry, ui_layout_and_hierarchy, connected_system_paths, local_contracts, work_guidance, verification, and child_graph_index."
   - "Never hand-edit generated src/routeTree.gen.ts. Keep TanStack file routing and the browser-only game loading boundary."
   - "Keep game-session persistence in the existing browser storage path; do not imply cross-device sync or accounts."
+  - "Keep every user-facing feature in one canonical UI location; never copy or duplicate existing views, panels, or tabs into modals or sibling screens."
 work_guidance:
   - "Preserve the existing TanStack Start, React, and game-engine adapter architecture."
   - "Use semantic design tokens and respect project design memory for user-selected colors and story typography."
   - "Keep server-only work compatible with Node.js 22 (Nitro node-server preset on port 3000 / 0.0.0.0) and keep credentials server-side."
-  - "Keep scope focused and avoid adding new dependencies or backend services unless the feature requires them."
+  - "Keep scope focused, avoid redundant UI surfaces, and avoid adding new dependencies or backend services unless the feature requires them."
 verification:
   - "Run targeted Vitest coverage with npx vitest run <path>; run the full suite with npm test when practical."
   - "Verify production builds with npm run build (and tsc --noEmit for type checks)."

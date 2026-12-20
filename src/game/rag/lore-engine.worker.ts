@@ -21,6 +21,11 @@ import {
 } from "./worker-tokenizer-embedder";
 import { evaluateWhatIfScenario } from "./worker-whatif-simulator";
 import { WasmMathProgramV9BatchScorer } from "./wasm-math-v9-scorer";
+import {
+  buildKnowledgeGraphDocKey,
+  planStaleDocReconciliation,
+  selectScopedPresetLorebookEntries,
+} from "./kg-sync-helper";
 
 export type { EmbeddingProof } from "./worker-tokenizer-embedder";
 
@@ -37,6 +42,7 @@ let mergeResolver: WorldMergeResolver;
 let orchestrator: AgenticChunkOrchestrator;
 let timelineDAG: TimelineDAGManager;
 let wasmBatchScorer: WasmMathProgramV9BatchScorer | null = null;
+let wasmBatchScorerAttempted = false;
 
 const maxDocs = 4096;
 const dim = 768;
@@ -88,6 +94,8 @@ function _syncActiveWorldPointers(): void {
   }
 }
 
+let pendingEvictDelete: Promise<void> = Promise.resolve();
+
 function _evictOne(): void {
   let victimId = -1;
   let victimKey = '';
@@ -109,6 +117,17 @@ function _evictOne(): void {
     }
   }
 
+  if (victimId === -1 && docIdEvictQueue.length > 0) {
+    for (const qKey of docIdEvictQueue) {
+      const qId = docIdMap.get(qKey);
+      if (qId !== undefined) {
+        victimId = qId;
+        victimKey = qKey;
+        break;
+      }
+    }
+  }
+
   if (victimId === -1 && docIdMap.size > 0) {
     for (const [vKey, vId] of docIdMap) {
       victimId = vId;
@@ -125,9 +144,11 @@ function _evictOne(): void {
 
     const chunkIds = indexer.getDocumentChunkIds(victimKey);
     if (chunkIds && chunkIds.length > 0) {
-      void store.deleteChunks(chunkIds).catch((err) => {
-        console.warn('Failed to evict chunks in worker:', err);
-      });
+      pendingEvictDelete = pendingEvictDelete
+        .then(() => store.deleteChunks(chunkIds))
+        .catch((err) => {
+          console.warn('Failed to evict chunks in worker:', err);
+        });
     }
     indexer.deleteDocument(victimKey);
 
@@ -183,6 +204,7 @@ async function _indexEntry(
   meta[`location_${key}`] = 1;
   meta[`entity_${key}`] = 1;
 
+  await pendingEvictDelete;
   await store.writeChunks(chunks);
 
   indexer.indexDocument({
@@ -208,6 +230,42 @@ async function _indexEntry(
   }
 }
 
+async function _purgeDocument(docKey: string, docId: number): Promise<void> {
+  const chunkIds = indexer.getDocumentChunkIds(docKey);
+  indexer.deleteDocument(docKey);
+  if (chunkIds && chunkIds.length > 0) {
+    await pendingEvictDelete;
+    await store.deleteChunks(chunkIds);
+  }
+  const dOff = docId * dim;
+  docFHRR.fill(0, dOff, dOff + dim);
+  docIdMap.delete(docKey);
+  docKeyMap.delete(docId);
+  const qIdx = docIdEvictQueue.indexOf(docKey);
+  if (qIdx !== -1) docIdEvictQueue.splice(qIdx, 1);
+}
+
+async function _reconcileStalePrefixedDocs(
+  prefix: string,
+  activeKeys: ReadonlySet<string>,
+  slot: number
+): Promise<void> {
+  const targetWorld = multiWorld.worlds[slot] ?? multiWorld.worlds[0]!;
+  const plan = planStaleDocReconciliation(docIdMap, prefix, activeKeys, multiWorld, slot);
+
+  for (const { docId } of plan.unbindIds) {
+    const dOff = docId * dim;
+    const vec = new Float32Array(dim);
+    for (let i = 0; i < dim; i++) vec[i] = docFHRR[dOff + i];
+    targetWorld.encode(docId, vec, 0);
+    targetWorld.setSalience(docId, 0);
+  }
+
+  for (const { docKey, docId } of plan.purgeDocs) {
+    await _purgeDocument(docKey, docId);
+  }
+}
+
 async function syncKnowledgeGraph(kg: any, weights: any, targetWorldSlot?: number) {
   if (!kg || typeof kg !== 'object') return;
   const slot = targetWorldSlot ?? _getActiveWorldSlot();
@@ -219,7 +277,7 @@ async function syncKnowledgeGraph(kg: any, weights: any, targetWorldSlot?: numbe
     if (!Array.isArray(facts)) continue;
     for (const fact of facts) {
       const w = safeWeights[`${entity}::${fact}`] ?? 1;
-      const key = `kg_${entity}_${_hash(String(fact))}`;
+      const key = buildKnowledgeGraphDocKey(entity, String(fact), _hash);
       activeKgKeys.add(key);
 
       const existingId = docIdMap.get(key);
@@ -236,18 +294,9 @@ async function syncKnowledgeGraph(kg: any, weights: any, targetWorldSlot?: numbe
     }
   }
 
-  // Algebraically unbind any kg_* document that was deleted/edited out of kg for this world slot
-  for (const [docKey, docId] of docIdMap.entries()) {
-    if (docKey.startsWith('kg_') && !activeKgKeys.has(docKey)) {
-      if ((targetWorld.docWeights[docId] ?? 0) > 1e-10) {
-        const dOff = docId * dim;
-        const vec = new Float32Array(dim);
-        for (let i = 0; i < dim; i++) vec[i] = docFHRR[dOff + i];
-        targetWorld.encode(docId, vec, 0);
-        targetWorld.setSalience(docId, 0);
-      }
-    }
-  }
+  // Unbind stale kg_* docs from this world slot and fully purge from BM25/ChunkStore/CSR
+  // when no other active timeline branch still references them.
+  await _reconcileStalePrefixedDocs('kg_', activeKgKeys, slot);
 }
 
 async function syncEpisodicMemory(episodes: any[], logs: any[], targetWorldSlot?: number) {
@@ -320,11 +369,36 @@ async function syncEpisodicMemory(episodes: any[], logs: any[], targetWorldSlot?
   }
 }
 
-async function _bootstrap() {
+async function _bootstrap(activeLoreKeys?: readonly string[], knowledgeGraph?: Record<string, unknown>) {
+  await syncStaticLorebook(activeLoreKeys, knowledgeGraph);
+}
+
+async function syncStaticLorebook(
+  activeLoreKeys?: readonly string[],
+  knowledgeGraph?: Record<string, unknown>
+) {
   const book = (SYSTEM_RULES as any)?.lorebook_database || {};
-  for (const [k, v] of Object.entries(book)) {
-    await _indexEntry(`static_${k}`, v as string, ["static", "lorebook"], 1.5, 0);
+  const scopedEntries = selectScopedPresetLorebookEntries(book, activeLoreKeys, knowledgeGraph);
+  const activeStaticKeys = new Set<string>();
+  const trunkWorld = multiWorld.worlds[0]!;
+
+  for (const [k, v] of scopedEntries) {
+    const docKey = `static_${k}`;
+    activeStaticKeys.add(docKey);
+    const existingId = docIdMap.get(docKey);
+    if (existingId !== undefined) {
+      if ((trunkWorld.docWeights[existingId] ?? 0) <= 1e-10) {
+        const dOff = existingId * dim;
+        const vec = new Float32Array(dim);
+        for (let i = 0; i < dim; i++) vec[i] = docFHRR[dOff + i];
+        trunkWorld.encode(existingId, vec, 1.5);
+      }
+      continue;
+    }
+    await _indexEntry(docKey, v, ["static", "lorebook"], 1.5, 0);
   }
+
+  await _reconcileStalePrefixedDocs('static_', activeStaticKeys, 0);
 }
 
 function _rebuildCSR(): void {
@@ -408,7 +482,8 @@ addEventListener('message', ({ data }) => {
           const cooccur = new HybridCSRMatrix(2048, 2048, 0);
           pipeline.build(invLists, termUB, cooccur, docFHRR);
 
-          if (!wasmBatchScorer) {
+          if (!wasmBatchScorer && !wasmBatchScorerAttempted) {
+            wasmBatchScorerAttempted = true;
             wasmBatchScorer = await WasmMathProgramV9BatchScorer.createForBrowserWorker(
               maxDocs,
               dim
@@ -440,7 +515,7 @@ addEventListener('message', ({ data }) => {
             if (typeof snap.totalKernelAnswers === 'number') orchestrator.totalKernelAnswers = snap.totalKernelAnswers;
           }
 
-          await _bootstrap();
+          await _bootstrap(payload?.activeLoreKeys, payload?.knowledgeGraph);
 
           if (payload?.timelineDagState) {
             timelineDAG.restore(payload.timelineDagState);
@@ -483,8 +558,11 @@ addEventListener('message', ({ data }) => {
         }
 
         case 'sync': {
-          const { kg, weights, episodes, logs, worldSlot } = payload;
+          const { kg, weights, episodes, logs, worldSlot, activeLoreKeys } = payload;
           const targetSlot = typeof worldSlot === 'number' ? worldSlot : _getActiveWorldSlot();
+          if (Array.isArray(activeLoreKeys)) {
+            await syncStaticLorebook(activeLoreKeys, kg);
+          }
           await syncKnowledgeGraph(kg, weights, targetSlot);
           await syncEpisodicMemory(episodes, logs, targetSlot);
 

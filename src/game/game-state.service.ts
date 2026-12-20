@@ -6,11 +6,17 @@ import { HomologyAnalysisResult, SimplicialComplexTracker } from './topology/sim
 
 import {
   generateDynamicNpcSchedule,
-  generateNpcSchedulesMap
+  generateNpcSchedulesMap,
+  inferInitialCustomNpcTrust
 } from './world-genesis';
 
 export * from './game-state.types';
 export { GameDatabase, VALID_AI_MODELS } from './game-state/game-database';
+import {
+  DEFAULT_AI_THINKING_LEVEL,
+  resolveThinkingLevelForModel,
+  type AiThinkingLevel
+} from './game-state/ai-thinking-config';
 import { GameDatabase } from './game-state/game-database';
 import {
   cloneDeep,
@@ -60,6 +66,7 @@ import type {
   CombatState,
   ChronicleEntry,
   FactionState,
+  GuardAuditRecord,
   NpcState,
   NpcDailySchedule,
   StoryMetadata,
@@ -71,6 +78,7 @@ import type {
 export class GameStateService {
   private resetHooks: Array<() => Promise<void> | void> = [];
   private storySwitchHooks: Array<(storyId: string) => Promise<void> | void> = [];
+  private stateReloadHooks: Array<() => void> = [];
 
   registerResetHook(fn: () => Promise<void> | void): void {
     this.resetHooks.push(fn);
@@ -80,9 +88,24 @@ export class GameStateService {
     this.storySwitchHooks.push(fn);
   }
 
+  registerStateReloadHook(fn: () => void): void {
+    this.stateReloadHooks.push(fn);
+  }
+
+  private notifyStateReloadHooks(): void {
+    for (const hook of this.stateReloadHooks) {
+      try {
+        hook();
+      } catch (err) {
+        console.warn('Error executing state reload hook:', err);
+      }
+    }
+  }
+
   chronicle: ChronicleEntry[] = [];
   activeTab = signal<string>('story');
   stateVersion = signal<number>(0);
+  stateEpoch = signal<number>(0);
   pendingStoryAction?: string | undefined;
 
   activeStoryId = signal<string>('story_default_sandbox');
@@ -130,6 +153,7 @@ export class GameStateService {
 
   topologicalAnomalies: string[] = [];
   rollingNpcKeys: string[] = [];
+  guardAudits: GuardAuditRecord[] = [];
   homologyState = signal<HomologyAnalysisResult | null>(null);
 
   knowledgeGraph: Record<string, string[]> = {};
@@ -141,6 +165,7 @@ export class GameStateService {
   combat: CombatState = { inCombat: false, enemies: [], advantage: 'neutral' };
 
   aiModel = 'gemini-3.5-flash-lite';
+  aiThinkingLevel: AiThinkingLevel = DEFAULT_AI_THINKING_LEVEL;
   db = new GameDatabase();
   appRef: ApplicationRef | null = (() => {
     try {
@@ -198,12 +223,16 @@ export class GameStateService {
     this.storySummary = h.storySummary;
     this.quests = h.quests;
     this.combat = h.combat;
+    this.guardAudits = h.guardAudits;
     this.aiModel = h.aiModel;
+    this.aiThinkingLevel = h.aiThinkingLevel;
     this.activeTimelineId.set(h.activeTimelineId);
     this.timelineSnapshots = h.timelineSnapshots;
     this.timelineDagState = h.timelineDagState;
     this.rlPolicySnapshot = h.rlPolicySnapshot;
+    this.stateEpoch.update(v => v + 1);
     this.stateVersion.update(v => v + 1);
+    this.notifyStateReloadHooks();
   }
 
   captureCurrentBranchSnapshot(): TimelineBranchSnapshot {
@@ -221,6 +250,7 @@ export class GameStateService {
       storySummary: this.storySummary,
       quests: this.quests,
       combat: this.combat,
+      guardAudits: this.guardAudits,
       existingSnapshot: this.timelineSnapshots[currentBranchId]
     });
   }
@@ -241,7 +271,10 @@ export class GameStateService {
     this.storySummary = h.storySummary;
     this.quests = h.quests;
     this.combat = h.combat;
+    this.guardAudits = h.guardAudits;
+    this.stateEpoch.update(v => v + 1);
     this.stateVersion.update(v => v + 1);
+    this.notifyStateReloadHooks();
     this.appRef?.tick();
   }
 
@@ -372,16 +405,49 @@ export class GameStateService {
 
   setAiModel(model: string) {
     this.aiModel = model;
+    this.aiThinkingLevel = resolveThinkingLevelForModel(model, this.aiThinkingLevel);
+    this.stateVersion.update(v => v + 1);
     this.saveState();
   }
 
-  async saveState() {
+  setAiThinkingLevel(level: string) {
+    this.aiThinkingLevel = resolveThinkingLevelForModel(this.aiModel, level);
+    this.stateVersion.update(v => v + 1);
+    this.saveState();
+  }
+
+  private saveLoopPromise: Promise<void> | null = null;
+  private saveDirty = false;
+
+  async saveState(): Promise<void> {
+    this.saveDirty = true;
+    if (this.saveLoopPromise) {
+      return this.saveLoopPromise;
+    }
+    this.saveLoopPromise = (async () => {
+      try {
+        while (this.saveDirty) {
+          this.saveDirty = false;
+          await this.flushSaveStateOnce();
+        }
+      } finally {
+        this.saveLoopPromise = null;
+      }
+    })();
+    return this.saveLoopPromise;
+  }
+
+  private async flushSaveStateOnce(): Promise<void> {
     const activeBranch = this.activeTimelineId() || 'trunk';
     this.timelineSnapshots[activeBranch] = this.captureCurrentBranchSnapshot();
 
     if (globalThis.window !== undefined) {
       try {
         const currentId = this.activeStoryId();
+        if (!currentId) return;
+        if (this.logs.length > 500) {
+          this.logs = this.logs.slice(-500);
+        }
         const sessionPayload: StorySessionData = {
           chronicle: this.chronicle,
           mcState: this.mcState,
@@ -395,27 +461,38 @@ export class GameStateService {
           storySummary: this.storySummary,
           quests: this.quests,
           combat: this.combat,
+          guardAudits: this.guardAudits,
           aiModel: this.aiModel,
+          aiThinkingLevel: this.aiThinkingLevel,
           activeTimelineId: activeBranch,
           timelineSnapshots: this.timelineSnapshots,
           timelineDagState: this.timelineDagState,
           rlPolicySnapshot: this.rlPolicySnapshot
         };
         const updatedList = await persistSessionStateToDb(this.db, currentId, sessionPayload);
-        this.availableStories.set(updatedList);
+        if (updatedList) {
+          this.availableStories.set(updatedList);
+        }
       } catch (error) {
         console.error('Failed to save state to Dexie', error);
       }
     }
   }
 
-  async switchStory(storyId: string): Promise<boolean> {
+  async switchStory(storyId: string, options?: { skipSaveCurrent?: boolean }): Promise<boolean> {
     if (!storyId || storyId === this.activeStoryId()) {
       return true;
     }
 
     try {
-      await this.saveState();
+      if (options?.skipSaveCurrent) {
+        this.saveDirty = false;
+        if (this.saveLoopPromise) {
+          await this.saveLoopPromise;
+        }
+      } else {
+        await this.saveState();
+      }
 
       const targetSession = await this.db.sessions.get(storyId);
       const targetMeta = await this.db.stories.get(storyId);
@@ -434,8 +511,31 @@ export class GameStateService {
       targetMeta.lastPlayedAt = Date.now();
       await this.db.stories.put(targetMeta);
 
-      if (targetSession?.state) {
+      if (targetSession?.state && typeof targetSession.state === 'object') {
         this.applySessionData(targetSession.state);
+      } else {
+        const { genesis, mcState } = buildResetStoryGenesisState(targetMeta);
+        this.applySessionData({
+          chronicle: [],
+          mcState,
+          npcStates: genesis.npcStates,
+          npcSchedules: genesis.npcSchedules ?? generateNpcSchedulesMap(genesis.npcStates, targetMeta.locationName),
+          factions: genesis.factions,
+          logs: [`[Sistem] Sesi "${targetMeta.title}" dipulihkan dari kondisi awal.`, ...genesis.initialLogs],
+          knowledgeGraph: genesis.knowledgeGraph,
+          knowledgeWeights: {},
+          activeLoreKeys: genesis.activeLoreKeys,
+          storySummary: targetMeta.summary,
+          quests: genesis.quests,
+          combat: { inCombat: false, enemies: [], advantage: 'neutral' },
+          guardAudits: [],
+          aiModel: this.aiModel,
+          aiThinkingLevel: this.aiThinkingLevel,
+          activeTimelineId: 'trunk',
+          timelineSnapshots: {},
+          timelineDagState: null,
+          rlPolicySnapshot: null
+        });
       }
 
       for (const hook of this.storySwitchHooks) {
@@ -459,7 +559,11 @@ export class GameStateService {
   }
 
   async createNewStory(payload: CreateStoryPayload): Promise<string> {
-    const { storyId, newMeta, newSession } = buildNewStoryMetaAndSession(payload, this.aiModel);
+    const { storyId, newMeta, newSession } = buildNewStoryMetaAndSession(
+      payload,
+      this.aiModel,
+      this.aiThinkingLevel
+    );
     await this.db.stories.put(newMeta);
     await this.db.sessions.put({ id: storyId, state: newSession });
     await this.switchStory(storyId);
@@ -473,12 +577,21 @@ export class GameStateService {
   }
 
   async deleteStory(storyId: string): Promise<boolean> {
+    if (this.activeStoryId() === storyId) {
+      this.saveDirty = false;
+    }
+    if (this.saveLoopPromise) {
+      await this.saveLoopPromise;
+    }
     const res = await deleteStoryRecordInDb(this.db, storyId);
     if (!res.deleted) return false;
     if (this.activeStoryId() === storyId && res.nextStoryId) {
-      await this.switchStory(res.nextStoryId);
+      await this.switchStory(res.nextStoryId, { skipSaveCurrent: true });
     } else if (res.updatedStories) {
       this.availableStories.set(res.updatedStories);
+      if (this.activeStoryId() === storyId) {
+        this.stateEpoch.update(v => v + 1);
+      }
     }
     return true;
   }
@@ -509,11 +622,14 @@ export class GameStateService {
       ? cloneDeep(genesis.npcSchedules)
       : generateNpcSchedulesMap(resolvedState, currentMeta.locationName);
     this.rollingNpcKeys = Object.keys(resolvedState);
+    this.guardAudits = [];
     this.homologyState.set(homology);
     this.activeTimelineId.set('trunk');
     this.timelineSnapshots = {};
     this.timelineDagState = null;
     this.rlPolicySnapshot = null;
+    this.stateEpoch.update(v => v + 1);
+    this.notifyStateReloadHooks();
     await this.saveState();
     for (const hook of this.resetHooks) {
       try { await hook(); } catch {}
@@ -539,7 +655,16 @@ export class GameStateService {
 
   addLog(log: string) {
     this.logs.push(log);
-    this.saveState();
+    if (this.logs.length > 500) {
+      this.logs.splice(0, this.logs.length - 500);
+    }
+    void this.saveState();
+  }
+
+  recordGuardAudit(audit: GuardAuditRecord) {
+    this.guardAudits = [...this.guardAudits, audit].slice(-50);
+    this.stateVersion.update(v => v + 1);
+    void this.saveState();
   }
 
   addChronicleEntry(entry: ChronicleEntry) {
@@ -734,6 +859,70 @@ export class GameStateService {
     this.saveState();
   }
 
+  applyReconciledNpcStates(worldNpcs: NpcState[], activeSceneNpcNames: string[] = []) {
+    if (!Array.isArray(worldNpcs) || worldNpcs.length === 0) {
+      this.rollingNpcKeys = [];
+      this.recomputeHomology();
+      this.stateVersion.update(v => v + 1);
+      this.saveState();
+      return;
+    }
+
+    const currentTrust = { ...(this.mcState.trust ?? {}) };
+    let trustUpdated = false;
+    for (const npc of worldNpcs) {
+      if (npc?.nama && currentTrust[npc.nama] === undefined) {
+        currentTrust[npc.nama] = 50;
+        trustUpdated = true;
+      }
+    }
+    if (trustUpdated) {
+      this.mcState = { ...this.mcState, trust: currentTrust };
+    }
+
+    const baseLoc = this.mcState.locationName || this.mcState.location || 'Pusat Wilayah';
+    const reconciled = reconcileNpcTurnAndSchedules(
+      this.npcStates,
+      this.npcSchedules,
+      worldNpcs,
+      this.getNumericTrust(),
+      this.factions,
+      baseLoc
+    );
+
+    this.topologicalAnomalies = [];
+    for (const msg of reconciled.anomalyMessages) {
+      this.addLog(msg);
+      this.topologicalAnomalies.push(msg);
+    }
+    for (const log of reconciled.scheduleLogs) this.logs.push(log);
+
+    this.npcStates = reconciled.resolvedState;
+    const scheduleFlags = new Map<string, boolean>();
+    for (const w of worldNpcs) {
+      if (w?.nama) {
+        scheduleFlags.set(w.nama.replaceAll('_', ' ').toLowerCase().trim(), Boolean(w._fromSchedule));
+      }
+    }
+    for (const [key, npc] of Object.entries(this.npcStates)) {
+      const flag = scheduleFlags.get((npc?.nama || key).replaceAll('_', ' ').toLowerCase().trim());
+      if (flag !== undefined) {
+        npc._fromSchedule = flag;
+      }
+    }
+    this.npcSchedules = reconciled.nextSchedules;
+
+    const normalize = (s: string) => s.replaceAll('_', ' ').toLowerCase().trim();
+    const activeSet = new Set(activeSceneNpcNames.map(normalize).filter(Boolean));
+    this.rollingNpcKeys = Object.entries(reconciled.resolvedState)
+      .filter(([key, npc]) => activeSet.has(normalize(npc?.nama || key)) || activeSet.has(normalize(key)))
+      .map(([key]) => key);
+
+    this.homologyState.set(reconciled.homology);
+    this.stateVersion.update(v => v + 1);
+    this.saveState();
+  }
+
   enforceTopologicalSync() {
     const { resolvedState, anomalies, homology } = TopologicalSyncSystem.resolveState(
       this.npcStates,
@@ -809,7 +998,32 @@ export class GameStateService {
 
   upsertCustomNpc(payload: CustomNpcUpsertPayload) {
     const baseLoc = this.mcState.locationName || this.mcState.location || 'Pusat Wilayah';
-    const res = applyCustomNpcUpsert(this.npcStates, this.npcSchedules, this.knowledgeGraph, payload, baseLoc);
+    const existingTrust = this.mcState.trust?.[payload.nama];
+    const resolvedTrust =
+      typeof payload.trust === 'number' && !Number.isNaN(payload.trust)
+        ? Math.max(0, Math.min(100, Math.round(payload.trust)))
+        : existingTrust !== undefined
+          ? Number(existingTrust)
+          : inferInitialCustomNpcTrust({
+              npcName: payload.nama,
+              peran: payload.peran,
+              kepribadian: payload.kepribadian,
+              tujuan: payload.tujuan,
+              aktivitas: payload.aktivitas,
+              lokasi: payload.lokasi,
+              mcLocation: baseLoc,
+              mcName: this.mcState.name,
+              worldSetting: this.activeStory()?.worldSetting,
+              scheduleArchetype: payload.scheduleArchetype
+            });
+
+    const res = applyCustomNpcUpsert(
+      this.npcStates,
+      this.npcSchedules,
+      this.knowledgeGraph,
+      { ...payload, trust: resolvedTrust },
+      baseLoc
+    );
     this.npcStates = res.nextNpcStates;
     this.npcSchedules = res.nextNpcSchedules;
     this.knowledgeGraph = res.nextKnowledgeGraph;
@@ -817,7 +1031,7 @@ export class GameStateService {
       const clamped = Math.max(0, Math.min(100, Math.round(payload.trust)));
       this.mcState = { ...this.mcState, trust: { ...(this.mcState.trust ?? {}), [res.canonicalName]: clamped } };
     } else if (this.mcState.trust?.[res.canonicalName] === undefined) {
-      this.mcState = { ...this.mcState, trust: { ...(this.mcState.trust ?? {}), [res.canonicalName]: 55 } };
+      this.mcState = { ...this.mcState, trust: { ...(this.mcState.trust ?? {}), [res.canonicalName]: resolvedTrust } };
     }
     if (!this.rollingNpcKeys.includes(res.npcKey)) {
       this.rollingNpcKeys = [res.npcKey, ...this.rollingNpcKeys];

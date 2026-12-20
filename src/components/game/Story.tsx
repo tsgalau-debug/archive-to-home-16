@@ -2,6 +2,10 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
 import { useChronos, useEngine, useGameState } from "@/game/react";
+import {
+  getWeekdayName,
+  resolveChronicleEntriesTemporalCoords,
+} from "@/game/game-state/temporal-speech-guard";
 export function Story() {
   const gameState = useGameState();
   const engine = useEngine();
@@ -39,6 +43,7 @@ export function Story() {
       setShowActions(false);
     }
   };
+  const panelCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     // re-evaluate after a new scene lands (after its scroll animation)
     const t = window.setTimeout(() => checkActions(false), 700);
@@ -53,6 +58,10 @@ export function Story() {
     }
   }, [gameState, activeTab, stateVersion]);
   useEffect(() => {
+    let cancelled = false;
+    let rafId = 0;
+    let cleanupListeners: (() => void) | null = null;
+
     if (
       previous.current.length !== length ||
       previous.current.processing !== processing
@@ -64,60 +73,79 @@ export function Story() {
       if (grew && !processing) sawProcessing.current = false;
       previous.current = { length, processing };
       const node = scrollContainer.current;
-      if (!node) return;
-      const last = node.querySelector<HTMLElement>("article[data-latest='true']");
-      if (grew && last) {
-        // offsetTop ignores the rise animation's transform, so the stop point is exact
-        requestAnimationFrame(() => {
-          let top = 0;
-          let el: HTMLElement | null = last;
-          while (el && el !== node) {
-            top += el.offsetTop;
-            el = el.offsetParent as HTMLElement | null;
-          }
-          node.scrollTo({ top: Math.max(0, top - 4), behavior: "smooth" });
-        });
-      } else if (processing) {
-        node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+      if (node) {
+        const last = node.querySelector<HTMLElement>("article[data-latest='true']");
+        if (grew && last) {
+          // offsetTop ignores the rise animation's transform, so the stop point is exact
+          rafId = requestAnimationFrame(() => {
+            if (cancelled) return;
+            let top = 0;
+            let el: HTMLElement | null = last;
+            while (el && el !== node) {
+              top += el.offsetTop;
+              el = el.offsetParent as HTMLElement | null;
+            }
+            node.scrollTo({ top: Math.max(0, top - 4), behavior: "smooth" });
+          });
+        } else if (processing) {
+          node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+        }
       }
     }
     if (needsRestore.current && activeTab === "story" && length > 0 && !processing) {
       const node = scrollContainer.current;
-      if (!node || node.clientHeight === 0) return;
-      needsRestore.current = false;
-      let saved = 0;
-      try {
-        saved = Number(localStorage.getItem(scrollKey) || 0);
-      } catch {
-        saved = 0;
-      }
-      if (!Number.isFinite(saved) || saved <= 0) return;
-      // content (fonts, long scenes) may still be laying out: keep re-applying
-      // until the height has settled, unless the reader starts scrolling first
-      let frames = 0;
-      let stable = 0;
-      let lastHeight = -1;
-      let userMoved = false;
-      const stop = () => (userMoved = true);
-      node.addEventListener("wheel", stop, { once: true, passive: true });
-      node.addEventListener("touchstart", stop, { once: true, passive: true });
-      const apply = () => {
-        if (userMoved) return;
-        if (Math.abs(node.scrollTop - saved) > 1) node.scrollTop = saved;
-        lastScrollTop.current = node.scrollTop;
-        stable = node.scrollHeight === lastHeight ? stable + 1 : 0;
-        lastHeight = node.scrollHeight;
-        if (frames++ < 120 && stable < 20) {
-          requestAnimationFrame(apply);
-        } else {
-          node.removeEventListener("wheel", stop);
-          node.removeEventListener("touchstart", stop);
-          checkActions(false);
+      if (node && node.clientHeight > 0) {
+        needsRestore.current = false;
+        let saved = 0;
+        try {
+          saved = Number(localStorage.getItem(scrollKey) || 0);
+        } catch {
+          saved = 0;
         }
-      };
-      apply();
+        if (Number.isFinite(saved) && saved > 0) {
+          // content (fonts, long scenes) may still be laying out: keep re-applying
+          // until the height has settled, unless the reader starts scrolling first
+          let frames = 0;
+          let stable = 0;
+          let lastHeight = -1;
+          let userMoved = false;
+          const stop = () => (userMoved = true);
+          node.addEventListener("wheel", stop, { once: true, passive: true });
+          node.addEventListener("touchstart", stop, { once: true, passive: true });
+          cleanupListeners = () => {
+            node.removeEventListener("wheel", stop);
+            node.removeEventListener("touchstart", stop);
+          };
+          const apply = () => {
+            if (cancelled || userMoved) {
+              cleanupListeners?.();
+              cleanupListeners = null;
+              return;
+            }
+            if (Math.abs(node.scrollTop - saved) > 1) node.scrollTop = saved;
+            lastScrollTop.current = node.scrollTop;
+            stable = node.scrollHeight === lastHeight ? stable + 1 : 0;
+            lastHeight = node.scrollHeight;
+            if (frames++ < 120 && stable < 20) {
+              rafId = requestAnimationFrame(apply);
+            } else {
+              cleanupListeners?.();
+              cleanupListeners = null;
+              checkActions(false);
+            }
+          };
+          apply();
+        }
+      }
     }
-  });
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      cleanupListeners?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [length, processing, activeTab, storyId, scrollKey]);
   const latestChoices =
     gameState.narrativeTemplate === "novel"
       ? []
@@ -133,22 +161,50 @@ export function Story() {
     const lower = name.trim().toLowerCase();
     const mcName = (gameState.mcState.name || "").trim().toLowerCase();
     if (lower === "aku" || lower === "mc" || lower === "player") return true;
-    if (/\bplayer\b/i.test(lower)) return true;
     if (!mcName) return false;
     if (lower === mcName) return true;
     const escaped = mcName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`, "iu").test(lower);
   }
-  const advanceManualTime = (minutes: number) => chronos.advanceTime(minutes);
+  const advanceManualTime = (minutes: number) => {
+    const currentLoc = (
+      gameState.mcState.locationName ||
+      gameState.mcState.location ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+    const activeSceneNpcNames = currentLoc
+      ? Object.entries(gameState.npcStates || {})
+          .filter(([, npc]) => {
+            const loc = (npc?.lokasi || npc?.location || "").trim().toLowerCase();
+            return (
+              loc.length > 0 &&
+              (loc === currentLoc ||
+                loc.includes(currentLoc) ||
+                currentLoc.includes(loc))
+            );
+          })
+          .map(([k, npc]) => npc?.nama || k)
+      : [];
+    chronos.advanceTime(minutes, { activeSceneNpcNames });
+  };
   const sky = chronos.getSkyAtmosphere(gameState.mcState.time);
+  const chronicleCoords = resolveChronicleEntriesTemporalCoords(
+    gameState.chronicle,
+    gameState.mcState.day || 1,
+    gameState.mcState.time || "08:00",
+  );
   const makeChoice = (text: string) => {
     if (engine.isProcessing()) return;
     void engine.processTurn(text);
   };
-  function submitCustomAction() {
+  async function submitCustomAction() {
     if (engine.isProcessing()) return;
-    if (customAction.trim()) {
-      void engine.processTurn(customAction.trim());
+    const trimmed = customAction.trim();
+    if (!trimmed) return;
+    await engine.processTurn(trimmed);
+    if (!engine.lastError()) {
       setCustomAction("");
     }
   }
@@ -177,15 +233,34 @@ export function Story() {
   }
 
   function openCharacterPanel(name: string) {
+    if (panelCloseTimer.current) {
+      clearTimeout(panelCloseTimer.current);
+      panelCloseTimer.current = null;
+    }
     setInspectedName(name);
     setPanelEntered(false);
     requestAnimationFrame(() => requestAnimationFrame(() => setPanelEntered(true)));
   }
 
   function closeCharacterPanel() {
+    if (panelCloseTimer.current) {
+      clearTimeout(panelCloseTimer.current);
+    }
     setPanelEntered(false);
-    setTimeout(() => setInspectedName(null), 200);
+    panelCloseTimer.current = setTimeout(() => {
+      panelCloseTimer.current = null;
+      setInspectedName(null);
+    }, 200);
   }
+
+  useEffect(
+    () => () => {
+      if (panelCloseTimer.current) {
+        clearTimeout(panelCloseTimer.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!inspectedName) return;
@@ -201,14 +276,14 @@ export function Story() {
 
   return (
     <div className="flex flex-col h-full bg-zinc-950 text-zinc-200 font-sans relative">
-      <div className="h-8 border-b border-zinc-800/80 px-4 sm:px-6 flex items-center justify-between bg-zinc-950/95 shrink-0 z-10 text-xs">
-        <div className="flex items-center gap-3 min-w-0 truncate">
+      <div className="min-h-9 border-b border-zinc-800/80 px-3.5 sm:px-6 flex items-center justify-between gap-2 bg-zinc-950/95 shrink-0 z-10 text-xs">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           {getQuestKeys().length > 0 ? (
             <>
               <button
                 type="button"
                 onClick={() => toggleQuestDrawer()}
-                className="flex items-center gap-1.5 text-zinc-300 hover:text-emerald-400 transition-colors font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 py-1 text-zinc-300 hover:text-emerald-400 transition-colors font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0"
               >
                 <Icon
                   className="text-[14px] w-[14px] h-[14px] text-amber-400"
@@ -223,24 +298,29 @@ export function Story() {
             </>
           ) : (
             <>
-              <span className="text-[11px] font-mono text-zinc-500">
+              <span className="text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0">
                 Kronik Aktif
               </span>
             </>
           )}
 
-          <div className="flex md:hidden items-center gap-1.5 text-[11px] text-zinc-400 font-mono tabular-nums truncate">
-            <span className="text-zinc-700" aria-hidden="true">
+          <div className="flex md:hidden items-center gap-1.5 text-[11px] text-zinc-400 font-mono tabular-nums min-w-0 overflow-hidden">
+            <span className="text-zinc-700 shrink-0" aria-hidden="true">
               ·
             </span>
-            <span>H{gameState.mcState.day || 1}</span>
-            <span className="text-zinc-700" aria-hidden="true">
+            <span className="whitespace-nowrap shrink-0">
+              H{gameState.mcState.day || 1}
+              <span className="hidden sm:inline">
+                {" "}({getWeekdayName(gameState.mcState.day)})
+              </span>
+            </span>
+            <span className="text-zinc-700 shrink-0" aria-hidden="true">
               ·
             </span>
-            <span className="text-emerald-400">
+            <span className="text-emerald-400 shrink-0">
               {gameState.mcState.time || "08:00"}
             </span>
-            <span className="text-zinc-700 hidden sm:inline" aria-hidden="true">
+            <span className="text-zinc-700 hidden sm:inline shrink-0" aria-hidden="true">
               ·
             </span>
             <span className="truncate hidden sm:inline-block max-w-[140px] align-bottom">
@@ -250,13 +330,13 @@ export function Story() {
 
           {gameState.combat.inCombat ? (
             <>
-              <span className="text-zinc-700" aria-hidden="true">
+              <span className="text-zinc-700 shrink-0" aria-hidden="true">
                 ·
               </span>
               <button
                 type="button"
                 onClick={() => toggleCombatDrawer()}
-                className="flex items-center gap-1 text-red-400 hover:text-red-300 font-mono text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0"
+                className="flex items-center gap-1 py-1 text-red-400 hover:text-red-300 font-mono text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0"
               >
                 <Icon className="text-[14px] w-[14px] h-[14px]" name="gavel" />
                 <span>Tempur ({gameState.combat.enemies.length})</span>
@@ -265,11 +345,11 @@ export function Story() {
           ) : null}
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 font-mono text-[11px] tabular-nums shrink-0 pl-1">
           <button
             onClick={() => advanceManualTime(60)}
             disabled={engine.isProcessing()}
-            className="text-zinc-400 hover:text-zinc-100 disabled:opacity-40 transition-colors flex items-center gap-1 whitespace-nowrap"
+            className="text-zinc-400 hover:text-zinc-100 disabled:opacity-40 transition-colors flex items-center gap-1 py-1 px-1 whitespace-nowrap"
             title="Lewatkan waktu 1 jam untuk memicu jadwal dunia dan perubahan langit"
           >
             <Icon className="text-[13px] w-[13px] h-[13px]" name="schedule" />
@@ -336,7 +416,7 @@ export function Story() {
                             {q.objectives.map((obj, index) => {
                               const last = index === q.objectives.length - 1;
                               return (
-                                <Fragment key={obj}>
+                                <Fragment key={`${index}-${obj}`}>
                                   <span>{obj}</span>
                                   {!last ? (
                                     <>
@@ -378,7 +458,7 @@ export function Story() {
               <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono tabular-nums">
                 {gameState.combat.enemies.map((enemy, index) => {
                   return (
-                    <Fragment key={enemy.name}>
+                    <Fragment key={`${index}-${enemy.name}`}>
                       <div className="flex items-center gap-1.5">
                         <span className="text-zinc-200 font-sans font-medium">
                           {enemy.name}
@@ -411,14 +491,34 @@ export function Story() {
               <Icon className="text-[15px] w-[15px] h-[15px] text-red-400 shrink-0" name="error_outline" />
               <span className="truncate">{engine.lastError()}</span>
             </div>
-            <button
-              type="button"
-              aria-label="Tutup pesan galat"
-              onClick={() => engine.lastError.set(null)}
-              className="text-red-400 hover:text-red-200 shrink-0"
-            >
-              <Icon className="text-[15px] w-[15px] h-[15px]" name="close" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {engine.lastFailedChoice() ? (
+                <button
+                  type="button"
+                  disabled={engine.isProcessing()}
+                  onClick={() => {
+                    const retryText = engine.lastFailedChoice();
+                    if (retryText && !engine.isProcessing()) {
+                      void engine.processTurn(retryText);
+                    }
+                  }}
+                  className="px-2 py-0.5 border border-red-500/60 hover:bg-red-500/20 disabled:opacity-40 text-red-200 font-mono text-[11px] uppercase tracking-wider transition-colors"
+                >
+                  Coba Lagi
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Tutup pesan galat"
+                onClick={() => {
+                  engine.lastError.set(null);
+                  engine.lastFailedChoice.set(null);
+                }}
+                className="text-red-400 hover:text-red-200 shrink-0"
+              >
+                <Icon className="text-[15px] w-[15px] h-[15px]" name="close" />
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -438,162 +538,187 @@ export function Story() {
         }}
         className="relative flex-1 overflow-y-auto [overflow-anchor:none] px-6 sm:px-10 py-4"
       >
-        <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
-          {gameState.chronicle.map((entry, turnIdx) => {
-            return (
-              <Fragment key={turnIdx}>
-                <article
-                  data-latest={turnIdx === length - 1 ? "true" : undefined}
-                  className={[
-                    "py-4 first:pt-0 space-y-3.5",
-                    turnIdx === length - 1 ? "scene-rise" : "",
-                  ].join(" ")}
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-zinc-500 tabular-nums">
-                    <span>Giliran {String(turnIdx + 1).padStart(2, "0")}</span>
-                    {entry.mc_state?.locationName || entry.mc_state?.time ? (
-                      <>
-                        <span>
-                          {entry.mc_state?.locationName ||
-                            entry.mc_state?.location}
-                          {entry.mc_state?.time ? (
-                            <> · {entry.mc_state?.time} </>
-                          ) : null}
-                        </span>
-                      </>
-                    ) : null}
-                  </div>
-
-                  {entry.narrative_blocks &&
-                  entry.narrative_blocks.length > 0 ? (
-                    <>
-                      <div className="space-y-3.5">
-                        {entry.narrative_blocks.map((block, index) => {
-                          return (
-                            <Fragment key={index}>
-                              <div className="space-y-1.5">
-                                {block.name || block.action ? (
-                                  <>
-                                    <div className="flex flex-wrap items-baseline gap-2 text-xs">
-                                      {block.name ? (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              openCharacterPanel(block.name)
-                                            }
-                                            title="Lihat data karakter"
-                                            className={[
-                                              "font-mono font-bold uppercase tracking-wider text-[11px] cursor-pointer underline decoration-dotted underline-offset-4 decoration-zinc-600 hover:decoration-current transition-colors",
-                                              isMc(block.name)
-                                                ? "text-emerald-400 hover:text-emerald-300"
-                                                : "",
-                                              !isMc(block.name)
-                                                ? "text-amber-400 hover:text-amber-300"
-                                                : "",
-                                            ].join(" ")}
-                                          >
-                                            {block.name}
-                                          </button>
-                                        </>
-                                      ) : null}
-                                      {block.action ? (
-                                        <>
-                                          <span
-                                            className="text-zinc-600"
-                                            aria-hidden="true"
-                                          >
-                                            ·
-                                          </span>
-                                          <span className="text-zinc-200 italic font-normal story-prose">
-                                            {block.action}
-                                          </span>
-                                        </>
-                                      ) : null}
-                                    </div>
-                                  </>
-                                ) : null}
-
-                                {block.narration ? (
-                                  <>
-                                    <div className="text-zinc-50 whitespace-pre-wrap story-prose">
-                                      {block.narration}
-                                    </div>
-                                  </>
-                                ) : null}
-
-                                {block.dialogue && block.dialogue !== "..." ? (
-                                  <>
-                                    <blockquote className="pl-3 border-l border-zinc-400/50 text-zinc-50 italic story-prose">
-                                      "{block.dialogue}"
-                                    </blockquote>
-                                  </>
-                                ) : null}
-                              </div>
-                            </Fragment>
-                          );
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="text-zinc-50 whitespace-pre-wrap story-prose">
-                        {entry.narrative}
-                      </div>
-                    </>
-                  )}
-                </article>
-              </Fragment>
-            );
-          })}
-
-          {engine.isProcessing() ? (
-            <>
-              <div className="py-4 flex items-center gap-2 text-zinc-400 font-mono text-xs">
-                <Icon
-                  className="animate-spin text-emerald-500 text-[15px] w-[15px] h-[15px]"
-                  name="autorenew"
-                />
-                <span>Merangkai kelanjutan kronik...</span>
+        {gameState.chronicle.length === 0 && !engine.isProcessing() ? (
+          <div className="max-w-2xl w-full mx-auto min-h-full flex flex-col justify-center py-8 sm:py-12">
+            <div className="border-y border-zinc-800/80 py-6 sm:py-8 space-y-5">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-400">
+                  <span>{gameState.activeStory()?.worldSetting || "Dunia Terbuka"}</span>
+                  <span className="text-zinc-700" aria-hidden="true">·</span>
+                  <span>{gameState.mcState.name} ({gameState.mcState.title || "Pengembara"})</span>
+                  <span className="text-zinc-700" aria-hidden="true">·</span>
+                  <span className="text-emerald-400">{gameState.mcState.locationName || gameState.mcState.location || "Titik Awal"}</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-serif font-medium text-zinc-100 leading-snug">
+                  {gameState.activeStory()?.title || "Kisah Petualangan"}
+                </h1>
               </div>
-            </>
-          ) : null}
-        </div>
+
+              <p className="story-prose text-zinc-300 italic border-l border-zinc-700 pl-4">
+                "{gameState.getInitialStoryPrompt()}"
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  id="btn-start-adventure"
+                  onClick={() => startSimulation()}
+                  className="px-4 py-2.5 border border-emerald-500/70 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-mono text-xs uppercase tracking-wider transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <Icon
+                    className="text-[15px] w-[15px] h-[15px]"
+                    name="play_arrow"
+                  />
+                  <span>Mulai Kronik</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => gameState.showStoryManagerModal.set(true)}
+                  className="px-4 py-2.5 border border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/50 text-zinc-300 text-xs transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <Icon
+                    className="text-[15px] w-[15px] h-[15px] text-zinc-400"
+                    name="auto_stories"
+                  />
+                  <span>Ganti atau Buat Cerita</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-5xl w-full mx-auto divide-y divide-zinc-800/60">
+            {gameState.chronicle.map((entry, turnIdx) => {
+              const coord = chronicleCoords[turnIdx];
+              const entryDay = coord?.day ?? entry.mc_state?.day ?? (gameState.mcState.day || 1);
+              const entryWeekday = entry.sceneWeekday || coord?.weekday || getWeekdayName(entryDay);
+              const entryTime = entry.mc_state?.time || coord?.time;
+              return (
+                <Fragment key={turnIdx}>
+                  <article
+                    data-latest={turnIdx === length - 1 ? "true" : undefined}
+                    className={[
+                      "py-4 first:pt-0 space-y-3.5",
+                      turnIdx === length - 1 ? "scene-rise" : "",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-zinc-500 tabular-nums">
+                      <span>
+                        Giliran {String(turnIdx + 1).padStart(2, "0")} · Hari {entryDay} ({entryWeekday})
+                      </span>
+                      {entry.mc_state?.locationName || entry.mc_state?.location || entryTime ? (
+                        <>
+                          <span>
+                            {entry.mc_state?.locationName ||
+                              entry.mc_state?.location}
+                            {entryTime ? (
+                              <> · {entryTime} </>
+                            ) : null}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+
+                    {entry.narrative_blocks &&
+                    entry.narrative_blocks.length > 0 ? (
+                      <>
+                        <div className="space-y-3.5">
+                          {entry.narrative_blocks.map((block, index) => {
+                            return (
+                              <Fragment key={index}>
+                                <div className="space-y-1.5">
+                                  {block.name || block.action ? (
+                                    <>
+                                      <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                                        {block.name ? (
+                                          <>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openCharacterPanel(block.name)
+                                              }
+                                              title="Lihat data karakter"
+                                              className={[
+                                                "font-mono font-bold uppercase tracking-wider text-[11px] cursor-pointer underline decoration-dotted underline-offset-4 decoration-zinc-600 hover:decoration-current transition-colors",
+                                                isMc(block.name)
+                                                  ? "text-emerald-400 hover:text-emerald-300"
+                                                  : "",
+                                                !isMc(block.name)
+                                                  ? "text-amber-400 hover:text-amber-300"
+                                                  : "",
+                                              ].join(" ")}
+                                            >
+                                              {block.name}
+                                            </button>
+                                          </>
+                                        ) : null}
+                                        {block.action ? (
+                                          <>
+                                            <span
+                                              className="text-zinc-600"
+                                              aria-hidden="true"
+                                            >
+                                              ·
+                                            </span>
+                                            <span className="text-zinc-200 italic font-normal story-prose">
+                                              {block.action}
+                                            </span>
+                                          </>
+                                        ) : null}
+                                      </div>
+                                    </>
+                                  ) : null}
+
+                                  {block.narration ? (
+                                    <>
+                                      <div className="text-zinc-50 whitespace-pre-wrap story-prose">
+                                        {block.narration}
+                                      </div>
+                                    </>
+                                  ) : null}
+
+                                  {block.dialogue && block.dialogue !== "..." ? (
+                                    <>
+                                      <blockquote className="pl-3 border-l border-zinc-400/50 text-zinc-50 italic story-prose">
+                                        "{block.dialogue}"
+                                      </blockquote>
+                                    </>
+                                  ) : null}
+                                </div>
+                              </Fragment>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-zinc-50 whitespace-pre-wrap story-prose">
+                          {entry.narrative}
+                        </div>
+                      </>
+                    )}
+                  </article>
+                </Fragment>
+              );
+            })}
+
+            {engine.isProcessing() ? (
+              <>
+                <div className="py-4 flex items-center gap-2 text-zinc-400 font-mono text-xs">
+                  <Icon
+                    className="animate-spin text-emerald-500 text-[15px] w-[15px] h-[15px]"
+                    name="autorenew"
+                  />
+                  <span>Merangkai kelanjutan kronik...</span>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
       </div>
 
+      {!(gameState.chronicle.length === 0 && !engine.isProcessing()) ? (
       <div className="border-t border-zinc-800/80 bg-zinc-950 px-4 sm:px-8 py-2.5 shrink-0">
-        {gameState.chronicle.length === 0 && !engine.isProcessing() ? (
-          <>
-            <div className="max-w-5xl w-full mx-auto py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
-                  <span className="text-zinc-200 font-sans font-semibold">
-                    {gameState.activeStory()?.title || "Kisah Petualangan"}
-                  </span>
-                  <span className="text-zinc-700" aria-hidden="true">
-                    ·
-                  </span>
-                  <span>
-                    {gameState.activeStory()?.worldSetting || "Dunia Terbuka"}
-                  </span>
-                </div>
-                <p className="text-zinc-400 text-xs font-serif italic mt-0.5 line-clamp-2">
-                  "{gameState.getInitialStoryPrompt()}"
-                </p>
-              </div>
-              <button
-                id="btn-start-adventure"
-                onClick={() => startSimulation()}
-                className="px-3.5 py-1.5 border border-emerald-500/60 hover:bg-emerald-500/10 text-emerald-300 font-mono text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Icon
-                  className="text-[14px] w-[14px] h-[14px]"
-                  name="play_arrow"
-                />
-                <span>Mulai Kronik</span>
-              </button>
-            </div>
-          </>
+        {false ? (
+          <></>
         ) : (
           <>
             {" "}
@@ -612,7 +737,7 @@ export function Story() {
                   <div className="divide-y divide-zinc-800/60 border-b border-zinc-800/60">
                     {latestChoices.map((choice, idx) => {
                       return (
-                        <Fragment key={choice.id}>
+                        <Fragment key={`${idx}-${choice.id}`}>
                           <button
                             onClick={() => makeChoice(choice.text)}
                             className="w-full text-left py-1.5 px-1 hover:bg-zinc-900/50 transition-colors flex items-baseline gap-2.5 group text-xs"
@@ -638,13 +763,19 @@ export function Story() {
                       value={customAction}
                       onChange={(event) => setCustomAction(event.target.value)}
                       onKeyUp={(event) => {
-                        if (event.key === "Enter") submitCustomAction();
+                        if (
+                          event.key === "Enter" &&
+                          !event.nativeEvent.isComposing &&
+                          event.keyCode !== 229
+                        ) {
+                          void submitCustomAction();
+                        }
                       }}
                       placeholder="Ketik tindakan atau dialog kustom..."
                       className="flex-1 bg-transparent border-b border-zinc-800/80 py-1 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500 transition-colors"
                     />
                     <button
-                      onClick={() => submitCustomAction()}
+                      onClick={() => void submitCustomAction()}
                       disabled={!customAction.trim()}
                       aria-label="Kirim Tindakan"
                       className="text-zinc-400 hover:text-emerald-400 disabled:opacity-30 transition-colors py-1 px-2 text-xs font-mono uppercase tracking-wider flex items-center gap-1 shrink-0"
@@ -659,10 +790,11 @@ export function Story() {
                 </div>
                 </div>
               </div>
-            ) : null}{" "}
+            ) : null}
           </>
         )}
       </div>
+      ) : null}
 
       {inspectedName ? (
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">

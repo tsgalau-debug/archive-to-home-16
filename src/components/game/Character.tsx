@@ -32,7 +32,7 @@ export function Character() {
   function isInventoryVisible() {
     return isMobile
       ? mobileTab === "inventory"
-      : desktopRightTab === "inventory" || mobileTab === "inventory";
+      : desktopRightTab === "inventory";
   }
   function isStatsVisible() {
     return isMobile ? mobileTab === "stats" : desktopRightTab === "stats";
@@ -55,7 +55,7 @@ export function Character() {
           <>
             <div
               className={[
-                "fixed bottom-5 right-5 z-50 bg-zinc-950 border border-emerald-500/60 text-emerald-300 px-3.5 py-2 flex items-center gap-2 text-xs font-mono",
+                "fixed bottom-16 lg:bottom-5 right-4 lg:right-5 z-50 bg-zinc-950 border border-emerald-500/60 text-emerald-300 px-3.5 py-2 flex items-center gap-2 text-xs font-mono shadow-lg",
               ]
                 .filter(Boolean)
                 .join(" ")}

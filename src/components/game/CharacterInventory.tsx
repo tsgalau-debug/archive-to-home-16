@@ -8,11 +8,10 @@ import {
 } from "@/game/item-system";
 import {
   resolveEquippedItem,
-  getEffectiveGearBonuses,
-  getRarityLabel as rarityLabel,
-  getRarityTextColor as rarityTextColor,
-  getRarityBadgeClass as rarityBadgeClass,
+  getRarityLabel,
+  getRarityTextColor,
 } from "@/game/character/character.types";
+import { useGearBonuses } from "./local-controls";
 
 export function CharacterInventory({
   onToast,
@@ -29,13 +28,7 @@ export function CharacterInventory({
   >(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [newItemNameControl, setNewItemNameControl] = useState<string>("");
-  const gearBonuses = (() => {
-    gameState.stateVersion();
-    return getEffectiveGearBonuses(
-      gameState.mcState.equipped,
-      gameState.mcState.inventory,
-    );
-  })();
+  const gearBonuses = useGearBonuses(gameState);
 
   function getMaxCapacity(): number {
     const base = 20;
@@ -57,10 +50,6 @@ export function CharacterInventory({
     gameState.stateVersion();
     const equipped = gameState.mcState.equipped ?? {};
     return Object.values(equipped).includes(itemName);
-  }
-
-  function getItemInfo(itemName: string): ItemInfo {
-    return resolveItemInfo(itemName);
   }
 
   function getFilteredInventory(): string[] {
@@ -156,18 +145,6 @@ export function CharacterInventory({
       onToast?.(`Item "${val.trim()}" ditambahkan ke tas.`);
       setShowAddModal(false);
     }
-  }
-
-  function getRarityLabel(rarity: string): string {
-    return rarityLabel(rarity);
-  }
-
-  function getRarityTextColor(rarity: string): string {
-    return rarityTextColor(rarity);
-  }
-
-  function getRarityBadgeClass(rarity: string): string {
-    return rarityBadgeClass(rarity);
   }
   return (
     <>
@@ -576,7 +553,7 @@ export function CharacterInventory({
               getFilteredInventory().map((item, index) => (
                 <Fragment key={index}>
                   {(() => {
-                    const info = getItemInfo(item);
+                    const info = resolveItemInfo(item);
                     return (
                       <>
                         {(() => {
@@ -1352,7 +1329,7 @@ export function CharacterInventory({
                     (compatibleItem, index) => (
                       <Fragment key={compatibleItem}>
                         {(() => {
-                          const cInfo = getItemInfo(compatibleItem);
+                          const cInfo = resolveItemInfo(compatibleItem);
                           return (
                             <>
                               <button

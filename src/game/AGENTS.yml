@@ -18,11 +18,11 @@ local_contracts:
   - "Keep generated or binary WASM payloads out of hand-authored source edits; maintain their documented asset pointer."
 work_guidance:
   - "Keep pure reducers and factories isolated in game-state/ and world-genesis/ where existing patterns apply."
-  - "Use Web Worker and browser APIs only in browser-owned modules; server helpers must remain Worker-runtime compatible."
+  - "Use Web Worker and browser APIs only in browser-owned modules; server helpers must remain Node.js 22 runtime compatible."
   - "When changing prompt construction, verify the exact request payload and novel/default choices behavior."
 verification:
   - "Run the narrowest related tests under ../game-tests, including persistence, turn fallback, RAG, or world-generation specs."
-  - "Run bunx vitest run for the complete suite when practical."
+  - "Run npm test (npx vitest run) for the complete suite when practical."
 child_graph_index:
   - path: "game-state/"
     scope: "State factories, reducers, persistence coordination, and timeline reconciliation; inherits this contract."

@@ -16,7 +16,7 @@ ui_layout_and_hierarchy:
     reading: "Keep the user's story-reading margins and natural left alignment; never justify the prose."
   dialogs:
     components: "StoryManager.tsx; SystemModal.tsx"
-    states: "Closed/open (with Escape close); SystemModal exposes a panel switcher across settings, quests, factions, lore, history, graph, timeline, and homology; GameApp's Cabang Paralel badge opens timeline."
+    states: "Closed/open (with Escape close); SystemModal shows system settings only; GameApp's Cabang Paralel badge opens the RAG Timeline view."
   other_views:
     components: "Character.tsx; NpcMap.tsx; EngineLog.tsx; RagDiagnostics.tsx"
     constraint: "Keep the established compact, flat header and avoid restoring oversized card headers."
@@ -27,6 +27,8 @@ connected_system_paths:
   - "Story scroll position is keyed by active story and saved in browser localStorage."
   - "SystemModal persists narrative settings through GameStateService."
 local_contracts:
+  - "One canonical home per feature: never duplicate views, sub-tabs, or panels inside SystemModal or sibling tabs (e.g., Misi/Tempur stay in Story, Faksi/KnowledgeGraph stay in NpcMap, Log stays in EngineLog, Homology/Timeline stay in RagDiagnostics)."
+  - "SystemModal is strictly for system settings (AI model, narrative template, custom narrative style) with no panel-switcher tab bar; header shortcuts like Cabang Paralel switch directly to the canonical RAG Timeline sub-tab."
   - "Preserve phone viewport sizing, safe-area handling, and no horizontal overflow."
   - "Keep story action visibility and scroll restoration behavior intact when changing the chronicle layout."
   - "Do not display NPC location/activity as current facts in Character or World & NPC views."
@@ -35,6 +37,7 @@ local_contracts:
 work_guidance:
   - "Keep labels and controls legible at narrow phone widths; use stable layout sizing for navigation and toolbars."
   - "Respect reduced-motion preferences for scene and panel transitions."
+  - "Before adding a new tab or modal view, verify whether an existing canonical view already owns that domain; extend or link to the existing view instead of copying it."
   - "Verify both desktop and phone layouts for any screen-level change."
 verification:
   - "Use the live preview to inspect the changed view at a phone-sized viewport and desktop."

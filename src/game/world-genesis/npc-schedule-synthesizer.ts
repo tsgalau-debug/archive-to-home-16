@@ -15,7 +15,6 @@ const VALID_SCHEDULE_ARCHETYPES = new Set<NpcScheduleArchetype>([
   'guard',
   'merchant',
   'scholar',
-  'shadow',
   'wanderer'
 ]);
 
@@ -57,7 +56,7 @@ export function inferNpcRoleArchetype(npc: NpcState): NpcScheduleArchetype {
   }
 
   const hasExplicitCombatOrTradeRole =
-    /\b(penjaga|garda|garnisun|ksatria|patroli|kapten|komandan|prajurit|milisi|benteng|pos\s+jaga|pengawal|ronin|pendekar|pedagang|pasar|pengrajin|penempa|bengkel|kurir|niaga|toko|lapak|petani|nelayan|sindikat|bayangan|kage|shinobi|bandit|operatif|penyelundup|inkuisisi|penyusup)\b/i.test(
+    /\b(penjaga|garda|garnisun|ksatria|patroli|kapten|komandan|prajurit|milisi|benteng|pos\s+jaga|pengawal|ronin|pendekar|pedagang|pasar|pengrajin|penempa|bengkel|kurir|niaga|toko|lapak|petani|nelayan|kage|shinobi|bandit|penyelundup|inkuisisi|penyusup)\b/i.test(
       roleAndFactionText
     );
 
@@ -71,7 +70,7 @@ export function inferNpcRoleArchetype(npc: NpcState): NpcScheduleArchetype {
   }
 
   if (
-    /penjaga|garda|garnisun|ksatria|patroli|kapten|komandan|prajurit|milisi|pertahanan|benteng|gerbang|pos jaga|berjaga|pengawal|ronin|pendekar/i.test(
+    /penjaga|garda|garnisun|ksatria|patroli|kapten|komandan|prajurit|milisi|pertahanan|benteng|gerbang|pos jaga|berjaga|pengawal|ronin|pendekar|kage|shinobi/i.test(
       signalText
     )
   ) {
@@ -92,14 +91,6 @@ export function inferNpcRoleArchetype(npc: NpcState): NpcScheduleArchetype {
     )
   ) {
     return 'scholar';
-  }
-
-  if (
-    /sindikat|bayangan|kage|shinobi|bandit|operatif|penyelundup|inkuisisi|rahasia|gelap|kabut|penyusup/i.test(
-      signalText
-    )
-  ) {
-    return 'shadow';
   }
 
   return 'wanderer';
@@ -524,10 +515,10 @@ export function generateDynamicNpcSchedule(
     }
 
     case 'shadow': {
-      const alleyLoc = `Jalur Bayangan ${regionName}`;
-      const vantageLoc = `Titik Pantau Tersembunyi ${regionName}`;
-      const safehouseLoc = `Tempat Persembunyian ${regionName}`;
-      const nightRouteLoc = `Perbatasan Gelap ${regionName}`;
+      const alleyLoc = `Jalur Pinggiran ${regionName}`;
+      const vantageLoc = `Pos Pantau ${regionName}`;
+      const safehouseLoc = `Pos Singgah ${regionName}`;
+      const nightRouteLoc = `Batas Wilayah ${regionName}`;
 
       slots = [
         {
@@ -535,48 +526,48 @@ export function generateDynamicNpcSchedule(
           endHour: 8,
           period: 'early_morning',
           lokasi: homeLocation,
-          aktivitas: initialActivity || `Mengamati pergantian penjaga pagi dari balik bayangan di ${homeLocation}.`,
-          mood: initialMood || 'Dingin dan terukur'
+          aktivitas: initialActivity || `Memeriksa situasi pagi dan rute sekitar ${homeLocation}.`,
+          mood: initialMood || 'Tenang dan waspada'
         },
         {
           startHour: 9,
           endHour: 11,
           period: 'late_morning',
           lokasi: vantageLoc,
-          aktivitas: `Memantau keluar-masuknya tokoh penting dari ${vantageLoc}.`,
-          mood: 'Waspada dan senyap'
+          aktivitas: `Mengamati pergerakan di jalur utama dari ${vantageLoc}.`,
+          mood: 'Waspada'
         },
         {
           startHour: 12,
           endHour: 14,
           period: 'midday',
           lokasi: safehouseLoc,
-          aktivitas: `Menyusun sandi rahasia dan memeriksa perlengkapan taktis di ${safehouseLoc}.`,
-          mood: 'Tertutup'
+          aktivitas: `Merapikan catatan perjalanan dan perlengkapan di ${safehouseLoc}.`,
+          mood: 'Fokus'
         },
         {
           startHour: 15,
           endHour: 17,
           period: 'afternoon',
           lokasi: alleyLoc,
-          aktivitas: `Bertukar pesan terenkripsi dengan kontak ${faksi} di ${alleyLoc}.`,
-          mood: 'Mencurigakan'
+          aktivitas: `Bertukar kabar perkembangan wilayah dengan kenalan ${faksi} di ${alleyLoc}.`,
+          mood: 'Awas'
         },
         {
           startHour: 18,
           endHour: 21,
           period: 'evening',
           lokasi: homeLocation,
-          aktivitas: `Menyatu dengan keramaian senja sambil mengintai target di ${homeLocation}.`,
-          mood: 'Fokus tajam'
+          aktivitas: `Memantau kondisi senja dan lalu lintas warga di ${homeLocation}.`,
+          mood: 'Tenang'
         },
         {
           startHour: 22,
           endHour: 5,
           period: 'night',
           lokasi: nightRouteLoc,
-          aktivitas: `Bergerak tanpa suara menjalankan operasi pengintaian malam di ${nightRouteLoc}.`,
-          mood: 'Senyap dan mematikan'
+          aktivitas: `Menjaga pengamatan malam di sekitar ${nightRouteLoc}.`,
+          mood: 'Siaga'
         }
       ];
       break;
@@ -658,7 +649,8 @@ export function generateDynamicNpcSchedule(
  */
 export function enrichNpcProfileDefaults(
   npc: NpcState,
-  defaultBaseLocation = 'Pusat Wilayah'
+  defaultBaseLocation = 'Pusat Wilayah',
+  initialTrust?: number
 ): NpcState {
   if (!npc) return npc;
 
@@ -667,24 +659,39 @@ export function enrichNpcProfileDefaults(
   const canonicalRoom = extractCanonicalRoomOrBuilding(rawLoc) || defaultBaseLocation;
   const buildingAnchor = extractBuildingAnchor(canonicalRoom) || canonicalRoom;
   const faksi = (npc.faksi || npc.faction || 'Independen').trim();
+  const isUnfamiliar = initialTrust !== undefined && initialTrust < 50;
 
-  let defaultRole = 'Warga & Kenalan Lokal';
-  let defaultPersonality = 'Tenang, perhatian, dan responsif terhadap sekitar';
+  let defaultRole = 'Warga Lokal';
+  let defaultPersonality = 'Tenang dan menjaga sikap';
   let defaultGoal = `Menjalani keseharian dan menjaga ketertiban di ${buildingAnchor}`;
   let defaultVoice = 'Natural, sopan, dan kontekstual';
 
   switch (archetype) {
     case 'resident':
-      defaultRole = `Penghuni & Kerabat ${buildingAnchor}`;
-      defaultPersonality = 'Hangat, penuh perhatian, dan peduli pada kenyamanan rumah';
-      defaultGoal = `Menjaga keharmonisan serta mengurus keperluan harian di ${buildingAnchor}`;
-      defaultVoice = 'Akrab, lembut, dan santun';
+      if (isUnfamiliar) {
+        defaultRole = `Penghuni di ${buildingAnchor}`;
+        defaultPersonality = 'Tenang, mandiri, dan menjaga privasi';
+        defaultGoal = `Menjalani keseharian di ${buildingAnchor}`;
+        defaultVoice = 'Sopan namun berjarak';
+      } else {
+        defaultRole = `Penghuni & Kerabat ${buildingAnchor}`;
+        defaultPersonality = 'Hangat, penuh perhatian, dan peduli pada kenyamanan rumah';
+        defaultGoal = `Menjaga keharmonisan serta mengurus keperluan harian di ${buildingAnchor}`;
+        defaultVoice = 'Akrab, lembut, dan santun';
+      }
       break;
     case 'companion':
-      defaultRole = 'Rekan Seperjalanan & Sekutu Dekat';
-      defaultPersonality = 'Setia, tanggap, dan suportif dalam berbagai situasi';
-      defaultGoal = `Mendampingi langkah perjalanan dan memastikan keselamatan bersama di ${buildingAnchor}`;
-      defaultVoice = 'Lugas, hangat, dan kooperatif';
+      if (initialTrust !== undefined && initialTrust < 45) {
+        defaultRole = `Pengelana di ${buildingAnchor}`;
+        defaultPersonality = 'Mandiri, waspada, dan fokus pada tujuannya';
+        defaultGoal = `Menjalani perjalanannya di sekitar ${buildingAnchor}`;
+        defaultVoice = 'Lugas dan berjarak';
+      } else {
+        defaultRole = 'Rekan Seperjalanan';
+        defaultPersonality = 'Tanggap dan kooperatif dalam berbagai situasi';
+        defaultGoal = `Menjalani perjalanan di ${buildingAnchor}`;
+        defaultVoice = 'Lugas, hangat, dan kooperatif';
+      }
       break;
     case 'guard':
       defaultRole = faksi !== 'Independen' ? `Penjaga Keamanan (${faksi})` : `Penjaga Wilayah ${buildingAnchor}`;
@@ -694,9 +701,9 @@ export function enrichNpcProfileDefaults(
       break;
     case 'merchant':
       defaultRole = faksi !== 'Independen' ? `Niagawan (${faksi})` : `Pedagang & Penyedia Kebutuhan ${buildingAnchor}`;
-      defaultPersonality = 'Ramah, jeli melihat peluang, dan komunikatif';
-      defaultGoal = `Mengelola perputaran komoditas dan menjalin relasi dagang di ${buildingAnchor}`;
-      defaultVoice = 'Bersahabat, persuasif, dan ekspresif';
+      defaultPersonality = 'Ramah sebatas niaga, jeli melihat peluang, dan komunikatif';
+      defaultGoal = `Mengelola perputaran komoditas di ${buildingAnchor}`;
+      defaultVoice = 'Sopan, persuasif, dan ekspresif';
       break;
     case 'scholar':
       defaultRole = faksi !== 'Independen' ? `Cendekiawan & Penelaah (${faksi})` : `Cendekiawan ${buildingAnchor}`;
@@ -705,10 +712,10 @@ export function enrichNpcProfileDefaults(
       defaultVoice = 'Terstruktur, reflektif, dan bernada tenang';
       break;
     case 'shadow':
-      defaultRole = faksi !== 'Independen' ? `Operatif Bayangan (${faksi})` : 'Pengamat & Informan Tersembunyi';
-      defaultPersonality = 'Waspada, tertutup, dan penuh perhitungan';
-      defaultGoal = `Memantau pergerakan pihak-pihak kunci dari balik bayangan ${buildingAnchor}`;
-      defaultVoice = 'Pelan, terukur, dan penuh makna tersirat';
+      defaultRole = faksi !== 'Independen' ? `Pengintai Wilayah (${faksi})` : 'Pengamat & Penunjuk Jalur';
+      defaultPersonality = 'Waspada, jeli, dan penuh perhitungan';
+      defaultGoal = `Memantau perkembangan situasi dan rute perjalanan di ${buildingAnchor}`;
+      defaultVoice = 'Pelan, terukur, dan langsung pada pokoknya';
       break;
     default:
       defaultRole = faksi !== 'Independen' ? `Anggota ${faksi}` : `Pengelana di ${buildingAnchor}`;

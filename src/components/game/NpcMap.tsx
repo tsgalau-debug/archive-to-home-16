@@ -1,29 +1,22 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useGameState, useLoreEngine } from '@/game/react';
 import { Icon } from './Icon';
-
-// React-backed local controls; service signals remain owned by the engine.
-function useLocalSignal<T>(initial: T) {
-  const [value, set] = useState(initial);
-  return Object.assign(() => value, { set });
-}
-function useControl<T>(initial: T) {
-  const [value, setValue] = useState(initial);
-  return { value, setValue };
-}
+import { useControl, useLocalSignal } from './local-controls';
 import type { NpcDailySchedule, NpcScheduleArchetype, NpcState } from '@/game/game-state.types';
 import { KnowledgeGraph } from './KnowledgeGraph';
+import { getWeekdayName } from '@/game/game-state/temporal-speech-guard';
 export interface NpcMapProps { onCloseMap?: () => void }
 export function NpcMap(_props: NpcMapProps) {
  const gameState = useGameState();
+ const loreEngine = useLoreEngine();
  const activeSection = useLocalSignal<'directory' | 'graph'>('directory');
  const [viewMode, setViewMode] = useState<'all' | 'local' | 'rolling'>('all');
  const expandedScheduleKey = useLocalSignal<string | null>(null);
  const editingNpcKey = useLocalSignal<string | null>(null);
  const searchControl = useControl('');
- const [formValue, setFormValue] = useState({ nama: '', peran: '', scheduleArchetype: 'resident' as NpcScheduleArchetype, lokasi: '', faksi: '', trust: 60, kepribadian: '', tujuan: '', aktivitas: '', gaya_bicara: '' });
+ const [formValue, setFormValue] = useState({ nama: '', peran: '', scheduleArchetype: 'resident' as NpcScheduleArchetype, lokasi: '', faksi: '', trust: 35, kepribadian: '', tujuan: '', aktivitas: '', gaya_bicara: '' });
  const npcForm = {
- controls: Object.fromEntries(Object.entries(formValue).map(([key, value]) => [key, { value, setValue: (next: any) => setFormValue(previous => ({ ...previous, [key]: next })) }])) as { [K in keyof typeof formValue]: { value: typeof formValue[K]; setValue: (value: any) => void } },
+ controls: Object.fromEntries(Object.entries(formValue).map(([key, value]) => [key, { value, setValue: (next: typeof formValue[keyof typeof formValue]) => setFormValue(previous => ({ ...previous, [key]: next })) }])) as { [K in keyof typeof formValue]: { value: typeof formValue[K]; setValue: (value: typeof formValue[K]) => void } },
  reset: setFormValue, setValue: setFormValue, getRawValue: () => formValue,
  invalid: !formValue.nama
  };
@@ -84,7 +77,7 @@ export function NpcMap(_props: NpcMapProps) {
       case 'scholar':
         return 'Cendekiawan & Riset';
       case 'shadow':
-        return 'Operatif Bayangan';
+        return 'Pengintai Wilayah';
       default:
         return 'Pengelana';
     }
@@ -122,15 +115,15 @@ export function NpcMap(_props: NpcMapProps) {
     const firstFaction = Object.keys(gameState.factions || {})[0] || 'Independen';
     npcForm.reset({
       nama: '',
-      peran: `Penghuni & Kerabat ${currentLoc}`,
+      peran: '',
       scheduleArchetype: 'resident',
       lokasi: currentLoc,
       faksi: firstFaction,
-      trust: 65,
-      kepribadian: 'Hangat, perhatian, dan mudah diajak bekerja sama',
-      tujuan: `Menjaga keharmonisan dan mendukung aktivitas di ${currentLoc}`,
-      aktivitas: `Beraktivitas bersama di ${currentLoc}.`,
-      gaya_bicara: 'Akrab, sopan, dan tenang'
+      trust: 35,
+      kepribadian: '',
+      tujuan: '',
+      aktivitas: `Berada di ${currentLoc}.`,
+      gaya_bicara: ''
     });
     editingNpcKey.set('__NEW__');
   }
@@ -174,6 +167,7 @@ export function NpcMap(_props: NpcMapProps) {
       aktivitas: val.aktivitas,
       gaya_bicara: val.gaya_bicara
     });
+    void loreEngine.refreshDynamicContext();
     editingNpcKey.set(null);
   }
 
@@ -277,31 +271,31 @@ export function NpcMap(_props: NpcMapProps) {
                className={['bg-transparent text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none w-40 lg:w-56'].join(" ")} />
             </div>
 
-            <div  className={['flex items-center gap-2 font-mono text-[11px] shrink-0'].join(" ")}>
+            <div  className={['flex items-center gap-1.5 font-mono text-[11px] shrink-0'].join(" ")}>
               <button
                 type="button"
                 onClick={() => { setViewMode('all'); }}
                 
                 
-                 className={['hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'all' ? 'text-emerald-400' : ''), (viewMode !== 'all' ? 'text-zinc-500' : '')].join(" ")}>
+                 className={['py-1 px-1.5 hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'all' ? 'text-emerald-400' : ''), (viewMode !== 'all' ? 'text-zinc-500' : '')].join(" ")}>
                 Semua
               </button>
-              <span  aria-hidden="true" className={['text-zinc-800'].join(" ")}>/</span>
+              <span  aria-hidden="true" className={['text-zinc-700'].join(" ")}>/</span>
               <button
                 type="button"
                 onClick={() => { setViewMode('local'); }}
                 
                 
-                 className={['hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'local' ? 'text-emerald-400' : ''), (viewMode !== 'local' ? 'text-zinc-500' : '')].join(" ")}>
+                 className={['py-1 px-1.5 hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'local' ? 'text-emerald-400' : ''), (viewMode !== 'local' ? 'text-zinc-500' : '')].join(" ")}>
                 Sekitar
               </button>
-              <span  aria-hidden="true" className={['text-zinc-800'].join(" ")}>/</span>
+              <span  aria-hidden="true" className={['text-zinc-700'].join(" ")}>/</span>
               <button
                 type="button"
                 onClick={() => { setViewMode('rolling'); }}
                 
                 
-                 className={['hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'rolling' ? 'text-emerald-400' : ''), (viewMode !== 'rolling' ? 'text-zinc-500' : '')].join(" ")}>
+                 className={['py-1 px-1.5 hover:text-zinc-200 transition-colors whitespace-nowrap', (viewMode === 'rolling' ? 'text-emerald-400' : ''), (viewMode !== 'rolling' ? 'text-zinc-500' : '')].join(" ")}>
                 Aktif
               </button>
             </div>
@@ -321,8 +315,8 @@ export function NpcMap(_props: NpcMapProps) {
             
             <div  className={['lg:col-span-8 p-4 sm:p-5'].join(" ")}>
               <div  className={['flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-800/80'].join(" ")}>
-                <div  className={['flex items-center gap-3'].join(" ")}>
-                  <h2  className={['text-xs font-semibold text-zinc-300 tracking-tight'].join(" ")}>Daftar Karakter, Profil & Jadwal Harian</h2>
+                <div  className={['flex flex-wrap items-center gap-x-3 gap-y-1'].join(" ")}>
+                  <h2  className={['text-xs font-semibold text-zinc-200'].join(" ")}>Daftar Karakter, Profil &amp; Jadwal Harian</h2>
                   <span  className={['text-[11px] font-mono text-zinc-500 tabular-nums'].join(" ")}>
                     Lokasi Anda: {gameState.mcState.locationName || gameState.mcState.location || 'Titik Awal'}
                   </span>
@@ -331,7 +325,7 @@ export function NpcMap(_props: NpcMapProps) {
                 <button
                   type="button"
                   onClick={() => { openCreateNpcForm(); }}
-                   className={['text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1'].join(" ")}>
+                   className={['py-1 px-1.5 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1'].join(" ")}>
                   <Icon name="person_add" className="text-[13px] w-[13px] h-[13px]" />
                   <span>Tambah NPC Custom</span>
                 </button>
@@ -378,17 +372,19 @@ export function NpcMap(_props: NpcMapProps) {
                     </div>
                     <div>
                       <label  className={['block text-[11px] text-zinc-400 mb-1'].join(" ")}>Pola Jadwal Harian</label>
-                      <select
-                        value={npcForm.controls.scheduleArchetype.value} onChange={(event) => npcForm.controls.scheduleArchetype.setValue(event.target.value)}
-                         className={['w-full bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none'].join(" ")}>
-                        <option value="resident">Penghuni Kediaman / Domestik (Resident)</option>
-                        <option value="companion">Rekan Seperjalanan / Pendamping (Companion)</option>
-                        <option value="scholar">Cendekiawan / Penelaah (Scholar)</option>
-                        <option value="merchant">Pedagang / Pengrajin (Merchant)</option>
-                        <option value="guard">Penjaga / Ksatria (Guard)</option>
-                        <option value="shadow">Operatif Bayangan (Shadow)</option>
-                        <option value="wanderer">Pengelana Umum (Wanderer)</option>
-                      </select>
+                      <div className="relative">
+                        <select
+                          value={npcForm.controls.scheduleArchetype.value} onChange={(event) => npcForm.controls.scheduleArchetype.setValue(event.target.value as NpcScheduleArchetype)}
+                           className={['w-full bg-zinc-950 border border-zinc-800 pl-2.5 pr-8 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none appearance-none cursor-pointer'].join(" ")}>
+                          <option value="resident">Penghuni Kediaman / Domestik (Resident)</option>
+                          <option value="companion">Rekan Seperjalanan / Pendamping (Companion)</option>
+                          <option value="scholar">Cendekiawan / Penelaah (Scholar)</option>
+                          <option value="merchant">Pedagang / Pengrajin (Merchant)</option>
+                          <option value="guard">Penjaga / Ksatria (Guard)</option>
+                          <option value="wanderer">Pengelana Umum (Wanderer)</option>
+                        </select>
+                        <Icon name="expand_more" className="text-[15px] w-[15px] h-[15px] text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                      </div>
                     </div>
                   </div>
 
@@ -545,26 +541,26 @@ export function NpcMap(_props: NpcMapProps) {
                         </div>
 
                         
-                        <div  className={['flex items-center gap-3 shrink-0 font-mono text-xs tabular-nums'].join(" ")}>
-                          <span  className={['text-zinc-500'].join(" ")}>Trust {getNpcTrust(displayName)}/100</span>
+                        <div  className={['flex items-center gap-2 shrink-0 font-mono text-xs tabular-nums'].join(" ")}>
+                          <span  className={['text-zinc-500 mr-1'].join(" ")}>Trust {getNpcTrust(displayName)}/100</span>
                           <button
                             type="button"
                             onClick={() => { toggleScheduleView(npc.key); }}
-                             className={['text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
+                             className={['py-1 px-1.5 text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
                             <Icon name="schedule" className="text-[13px] w-[13px] h-[13px]" />
                             <span>Jadwal</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => { openEditNpcForm(npc.key, npc.value); }}
-                             className={['text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
+                             className={['py-1 px-1.5 text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
                             <Icon name="edit" className="text-[13px] w-[13px] h-[13px]" />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => { interactWithNpc(displayName); }}
-                             className={['text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
+                             className={['py-1 px-1.5 text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 whitespace-nowrap'].join(" ")}>
                             <Icon name="chat_bubble_outline" className="text-[13px] w-[13px] h-[13px]" />
                             <span>Temui</span>
                           </button>
@@ -605,7 +601,7 @@ export function NpcMap(_props: NpcMapProps) {
             <div  className={['lg:col-span-4 p-4 sm:p-5 border-t lg:border-t-0 border-zinc-800/80 divide-y divide-zinc-800/80'].join(" ")}>
               
               <section  className={['pb-5 space-y-2'].join(" ")}>
-                <h3  className={['text-xs font-semibold text-zinc-300 tracking-tight'].join(" ")}>Konteks Dunia Aktif</h3>
+                <h3  className={['text-xs font-semibold text-zinc-200'].join(" ")}>Konteks Dunia Aktif</h3>
                 <div  className={['space-y-1 text-xs'].join(" ")}>
                   <div  className={['flex justify-between py-1 border-b border-zinc-800/50'].join(" ")}>
                     <span  className={['text-zinc-500'].join(" ")}>Latar Dunia</span>
@@ -613,7 +609,7 @@ export function NpcMap(_props: NpcMapProps) {
                   </div>
                   <div  className={['flex justify-between py-1 border-b border-zinc-800/50 font-mono tabular-nums'].join(" ")}>
                     <span  className={['text-zinc-500 font-sans'].join(" ")}>Waktu Dunia</span>
-                    <span  className={['text-emerald-400'].join(" ")}>Hari {gameState.mcState.day || 1} · {gameState.mcState.time || '08:00'}</span>
+                    <span  className={['text-emerald-400'].join(" ")}>Hari {gameState.mcState.day || 1} ({getWeekdayName(gameState.mcState.day)}) · {gameState.mcState.time || '08:00'}</span>
                   </div>
                   <div  className={['flex justify-between py-1 font-mono tabular-nums'].join(" ")}>
                     <span  className={['text-zinc-500 font-sans'].join(" ")}>Total Memori Lore</span>
@@ -625,7 +621,7 @@ export function NpcMap(_props: NpcMapProps) {
               
               <section  className={['pt-5 space-y-3'].join(" ")}>
                 <div  className={['flex items-center justify-between'].join(" ")}>
-                  <h3  className={['text-xs font-semibold text-zinc-300 tracking-tight'].join(" ")}>Faksi & Kekuatan Sosial</h3>
+                  <h3  className={['text-xs font-semibold text-zinc-200'].join(" ")}>Faksi & Kekuatan Sosial</h3>
                   <span  className={['text-[11px] font-mono text-zinc-500 tabular-nums'].join(" ")}>{getFactions().length}</span>
                 </div>
 

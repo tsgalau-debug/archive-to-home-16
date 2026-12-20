@@ -1,16 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useGameState, useLoreEngine } from '@/game/react';
 import { Icon } from './Icon';
-
-// React-backed local controls; service signals remain owned by the engine.
-function useLocalSignal<T>(initial: T) {
-  const [value, set] = useState(initial);
-  return Object.assign(() => value, { set });
-}
-function useControl<T>(initial: T) {
-  const [value, setValue] = useState(initial);
-  return { value, setValue };
-}
+import { useControl, useLocalSignal } from './local-controls';
 import * as d3 from 'd3';
 export function KnowledgeGraph() {
  const gameState = useGameState();
@@ -101,8 +92,8 @@ export function KnowledgeGraph() {
 
       links.push({ source: 'MC', target: entity, value: 3, type: 'observes' });
 
-      for (const fact of facts) {
-        const factId = `${entity}::${fact.slice(0, 36)}${fact.length > 36 ? '...' : ''}`;
+      facts.forEach((fact, idx) => {
+        const factId = `${entity}::${idx}::${fact.slice(0, 36)}${fact.length > 36 ? '...' : ''}`;
         const w = getFactWeight(entity, fact);
         if (!entitySet.has(factId)) {
           nodes.push({
@@ -118,7 +109,7 @@ export function KnowledgeGraph() {
           entitySet.add(factId);
         }
         links.push({ source: entity, target: factId, value: w, type: 'binds' });
-      }
+      });
     }
 
     
@@ -128,10 +119,10 @@ export function KnowledgeGraph() {
     g.selectAll('*').remove();
 
     simulation = d3.forceSimulation(nodes as d3.SimulationNodeDatum[])
-      .force('link', d3.forceLink(links).id((d: any) => d.id).distance((d: any) => d.type === 'observes' ? 110 : 52))
-      .force('charge', d3.forceManyBody().strength(-190))
+      .force('link', d3.forceLink(links).id((d: any) => d.id).distance((d: any) => d.type === 'observes' ? 132 : 62))
+      .force('charge', d3.forceManyBody().strength(-230))
       .force('center', d3.forceCenter(width / 2, height / 2))
-      .force('collide', d3.forceCollide().radius((d: any) => d.radius + 9).iterations(2));
+      .force('collide', d3.forceCollide().radius((d: any) => d.radius + 26).iterations(3));
 
     const link = g.append('g')
       .selectAll('line')
@@ -139,7 +130,7 @@ export function KnowledgeGraph() {
       .join('line')
       .attr('stroke-width', (d: any) => Math.sqrt(d.value || 1))
       .attr('stroke', (d: any) => d.type === 'observes' ? '#8e44ad' : '#7f8c8d')
-      .attr('stroke-opacity', 0.65);
+      .attr('stroke-opacity', 0.6);
 
     const node = g.append('g')
       .selectAll('g')
@@ -168,10 +159,10 @@ export function KnowledgeGraph() {
         if (d.weight >= 1.3) return '#f1c40f';
         return '#2ecc71';
       })
-      .attr('fill-opacity', (d: any) => d.type === 'fact' ? 0.55 : 1)
+      .attr('fill-opacity', (d: any) => d.type === 'fact' ? 0.65 : 1)
       .attr('stroke', (d: any) => {
-        if (d.type === 'core') return '#ecf0f1';
-        if (d.type === 'entity') return '#ecf0f1';
+        if (d.type === 'core') return '#f4f4f5';
+        if (d.type === 'entity') return '#f4f4f5';
         if (d.weight >= 1.8) return '#f5b7b1';
         if (d.weight >= 1.3) return '#f39c12';
         return '#1abc9c';
@@ -180,13 +171,18 @@ export function KnowledgeGraph() {
 
     node.append('text')
       .text((d: any) => d.type === 'fact' ? '' : (d.label || d.id))
-      .attr('x', (d: any) => d.radius + 6)
-      .attr('y', 4)
+      .attr('x', 0)
+      .attr('y', (d: any) => d.radius + 14)
+      .attr('text-anchor', 'middle')
       .attr('font-size', '10px')
-      .attr('fill', '#ecf0f1')
+      .attr('font-weight', '500')
+      .attr('fill', '#e4e4e7')
       .attr('font-family', 'ui-monospace, monospace')
       .style('pointer-events', 'none')
-      .style('text-shadow', '0 2px 4px rgba(0,0,0,0.85)');
+      .style('paint-order', 'stroke')
+      .style('stroke', '#242424')
+      .style('stroke-width', '3px')
+      .style('stroke-linejoin', 'round');
 
     simulation.on('tick', () => {
       link
@@ -239,16 +235,16 @@ export function KnowledgeGraph() {
 
     g.selectAll('circle').attr('opacity', (d: any) => {
       const id = String(d?.id ?? '');
-      return connectedIds.has(id) ? 1 : 0.2;
+      return connectedIds.has(id) ? 1 : 0.42;
     });
     g.selectAll('line').attr('opacity', (d: any) => {
       const srcId = String(d?.source?.id ?? d?.source ?? '');
       const tgtId = String(d?.target?.id ?? d?.target ?? '');
-      return (srcId === focusId || tgtId === focusId) ? 0.9 : 0.08;
+      return (srcId === focusId || tgtId === focusId) ? 0.9 : 0.14;
     });
     g.selectAll('text').attr('opacity', (d: any) => {
       const id = String(d?.id ?? '');
-      return connectedIds.has(id) ? 1 : 0.2;
+      return connectedIds.has(id) ? 1 : 0.48;
     });
   }
 
@@ -475,7 +471,7 @@ export function KnowledgeGraph() {
       <div  className={['px-4 py-2.5 border-b border-zinc-800/80 z-20 flex flex-wrap items-center justify-between gap-3 bg-zinc-950 shrink-0 text-xs'].join(" ")}>
         <div  className={['flex items-center gap-2 min-w-0'].join(" ")}>
           <Icon name="hub" className="text-fuchsia-400 text-[16px] w-[16px] h-[16px] shrink-0" />
-          <span  className={['font-semibold text-zinc-100 tracking-tight truncate'].join(" ")}>Jejaring Memori & Studio Lore Custom</span>
+          <span  className={['font-semibold text-zinc-100 truncate'].join(" ")}>Jejaring Memori &amp; Studio Lore Custom</span>
           <span  aria-hidden="true" className={['text-zinc-600 hidden sm:inline'].join(" ")}>·</span>
           <span  className={['text-[11px] text-zinc-400 font-mono hidden sm:inline tabular-nums'].join(" ")}>
             {getEntityKeys().length} Entitas · {getTotalFactsCount()} Fakta Aktif
@@ -491,7 +487,7 @@ export function KnowledgeGraph() {
               value={searchControl.value} onChange={(event) => searchControl.setValue(event.target.value)}
               placeholder="Cari entitas atau lore..."
               
-             className={['bg-zinc-900 border border-zinc-800 rounded-lg pl-7 pr-6 py-1 text-[11px] text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-fuchsia-500/60 w-40 sm:w-48'].join(" ")} />
+             className={['bg-zinc-900 border border-zinc-800 rounded-sm pl-7 pr-6 py-1 text-[11px] text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-fuchsia-500/60 w-40 sm:w-48'].join(" ")} />
             {searchControl.value ? <>
               <button
                 type="button"
@@ -505,7 +501,7 @@ export function KnowledgeGraph() {
           </div>
 
           
-          <div  className={['flex items-center gap-0.5 p-0.5 bg-zinc-900 border border-zinc-800 rounded-lg'].join(" ")}>
+          <div  className={['flex items-center gap-0.5 p-0.5 bg-zinc-900 border border-zinc-800 rounded-sm'].join(" ")}>
             <button
               type="button"
               onClick={() => { setViewMode('split'); }}
@@ -513,7 +509,7 @@ export function KnowledgeGraph() {
               
               
               
-             className={['px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors', (viewMode() === 'split' ? 'bg-zinc-800' : ''), (viewMode() === 'split' ? 'text-zinc-100' : ''), (viewMode() !== 'split' ? 'text-zinc-400' : '')].join(" ")}>
+             className={['px-2.5 py-1 rounded-sm text-[11px] font-medium flex items-center gap-1 transition-colors', (viewMode() === 'split' ? 'bg-zinc-800' : ''), (viewMode() === 'split' ? 'text-zinc-100' : ''), (viewMode() !== 'split' ? 'text-zinc-400' : '')].join(" ")}>
               <Icon name="bubble_chart" className="text-[13px] w-[13px] h-[13px]" />
               <span>Graf + Editor</span>
             </button>
@@ -524,7 +520,7 @@ export function KnowledgeGraph() {
               
               
               
-             className={['px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors', (viewMode() === 'catalog' ? 'bg-zinc-800' : ''), (viewMode() === 'catalog' ? 'text-zinc-100' : ''), (viewMode() !== 'catalog' ? 'text-zinc-400' : '')].join(" ")}>
+             className={['px-2.5 py-1 rounded-sm text-[11px] font-medium flex items-center gap-1 transition-colors', (viewMode() === 'catalog' ? 'bg-zinc-800' : ''), (viewMode() === 'catalog' ? 'text-zinc-100' : ''), (viewMode() !== 'catalog' ? 'text-zinc-400' : '')].join(" ")}>
               <Icon name="menu_book" className="text-[13px] w-[13px] h-[13px]" />
               <span>Katalog Lore</span>
             </button>
@@ -535,7 +531,7 @@ export function KnowledgeGraph() {
             type="button"
             onClick={() => { openCreateFactForm(); }}
             
-           className={['px-2.5 py-1 rounded-lg bg-fuchsia-600/20 hover:bg-fuchsia-600/30 border border-fuchsia-500/40 text-fuchsia-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer'].join(" ")}>
+           className={['px-2.5 py-1 rounded-sm bg-fuchsia-600/20 hover:bg-fuchsia-600/30 border border-fuchsia-500/40 text-fuchsia-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer'].join(" ")}>
             <Icon name="add_circle" className="text-[14px] w-[14px] h-[14px]" />
             <span>Tambah Lore</span>
           </button>
@@ -549,25 +545,18 @@ export function KnowledgeGraph() {
             <Icon name="check_circle" className="text-[14px] w-[14px] h-[14px] text-emerald-400" />
             <span>{feedbackMessage()}</span>
           </div>
-          <span  className={['text-[10px] font-mono text-emerald-400/80'].join(" ")}>Tersinkron ke Prompt AI & Vektor RAG</span>
+          <span  className={['text-[10px] font-mono text-emerald-400/80'].join(" ")}>Tersinkron ke Prompt AI &amp; Vektor RAG</span>
         </div>
       </> : null}
 
       
-      <div  className={['px-4 py-1.5 bg-zinc-950/90 border-b border-zinc-900 flex items-center gap-1.5 overflow-x-auto custom-scrollbar shrink-0 z-10 text-[11px]'].join(" ")}>
-        <span  className={['text-zinc-500 font-mono text-[10px] uppercase tracking-wider shrink-0 mr-1'].join(" ")}>Entitas:</span>
+      <div  className={['px-4 py-1.5 bg-zinc-950 border-b border-zinc-800/80 flex items-center gap-3 overflow-x-auto custom-scrollbar shrink-0 z-10 text-[11px]'].join(" ")}>
+        <span  className={['text-zinc-500 font-mono text-[10px] uppercase tracking-wider shrink-0'].join(" ")}>Entitas:</span>
         {getFilteredEntityKeys().map((entityKey) => {  return <Fragment key={entityKey}>
           <button
             type="button"
             onClick={() => { selectEntityByName(entityKey); }}
-            
-            
-            
-            
-            
-            
-            
-           className={['px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors shrink-0 flex items-center gap-1 cursor-pointer border', (selectedEntityKey() === entityKey ? 'bg-indigo-600/25' : ''), (selectedEntityKey() === entityKey ? 'border-indigo-500/50' : ''), (selectedEntityKey() === entityKey ? 'text-indigo-200' : ''), (selectedEntityKey() !== entityKey ? 'bg-zinc-900/80' : ''), (selectedEntityKey() !== entityKey ? 'border-zinc-800' : ''), (selectedEntityKey() !== entityKey ? 'text-zinc-400' : '')].join(" ")}>
+            className={['py-1 px-1.5 text-[11px] font-medium transition-colors shrink-0 flex items-center gap-1 cursor-pointer border-b-2', (selectedEntityKey() === entityKey ? 'border-emerald-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-200')].join(" ")}>
             <span>{entityKey}</span>
             <span  className={['text-[10px] font-mono text-zinc-500'].join(" ")}>({getFacts(entityKey).length})</span>
           </button>
@@ -597,14 +586,14 @@ export function KnowledgeGraph() {
           
           
           
-         className={['bg-zinc-900/95 border-t lg:border-t-0 lg:border-l border-zinc-800 flex flex-col min-h-0 overflow-y-auto custom-scrollbar', (viewMode() === 'split' ? 'lg:w-[410px]' : ''), (viewMode() === 'split' ? 'max-h-[48%]' : ''), (viewMode() === 'split' ? 'lg:max-h-full' : ''), (viewMode() === 'catalog' ? 'w-full' : ''), (viewMode() === 'catalog' ? 'h-full' : '')].join(" ")}>
+         className={['bg-zinc-950 border-t lg:border-t-0 lg:border-l border-zinc-800/80 flex flex-col min-h-0 overflow-y-auto custom-scrollbar', (viewMode() === 'split' ? 'lg:w-[410px]' : ''), (viewMode() === 'split' ? 'max-h-[48%]' : ''), (viewMode() === 'split' ? 'lg:max-h-full' : ''), (viewMode() === 'catalog' ? 'w-full' : ''), (viewMode() === 'catalog' ? 'h-full' : '')].join(" ")}>
           
           {isFormOpen() ? <>
             <form
               
               onSubmit={(event) => { event.preventDefault(); submitLoreForm(); }}
               
-             className={['p-4 bg-zinc-950/90 border-b border-zinc-800 space-y-3 shrink-0'].join(" ")}>
+             className={['p-4 bg-zinc-900/30 border-b border-zinc-800 space-y-3 shrink-0'].join(" ")}>
               <div  className={['flex items-center justify-between'].join(" ")}>
                 <div  className={['flex items-center gap-1.5'].join(" ")}>
                   <Icon name="edit_note" className="text-fuchsia-400 text-[15px] w-[15px] h-[15px]" />
@@ -644,7 +633,7 @@ export function KnowledgeGraph() {
                   value={loreForm.controls.entity.value} onChange={(event) => loreForm.controls.entity.setValue(event.target.value)}
                   placeholder="Misal: Takeshi, Aiko, Hukum Lembah Sakura..."
                   
-                 className={['w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-fuchsia-500'].join(" ")} />
+                 className={['w-full bg-zinc-900 border border-zinc-800 rounded-sm px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-fuchsia-500'].join(" ")} />
               </div>
 
               
@@ -657,54 +646,33 @@ export function KnowledgeGraph() {
                   value={loreForm.controls.fact.value} onChange={(event) => loreForm.controls.fact.setValue(event.target.value)}
                   placeholder="Tulis fakta kanon atau memori yang wajib diingat AI di setiap giliran..."
                   
-                 className={['w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-fuchsia-500 resize-none leading-relaxed'].join(" ")}></textarea>
+                 className={['w-full bg-zinc-900 border border-zinc-800 rounded-sm px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-fuchsia-500 resize-none leading-relaxed'].join(" ")}></textarea>
               </div>
 
               
               <div  className={['space-y-1'].join(" ")}>
                 <label  className={['text-[10px] uppercase tracking-wider font-bold text-zinc-400 block'].join(" ")}>
-                  Prioritas Injeksi Prompt AI & Bobot Vektor RAG
+                  Prioritas Injeksi Prompt AI &amp; Bobot Vektor RAG
                 </label>
                 <div  className={['grid grid-cols-3 gap-1.5'].join(" ")}>
                   <button
                     type="button"
                     onClick={() => { setFormWeight(1.0); }}
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                   className={['px-2 py-1.5 rounded-lg border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 1.0 ? 'bg-zinc-800' : ''), (loreForm.controls.weight.value === 1.0 ? 'border-zinc-600' : ''), (loreForm.controls.weight.value === 1.0 ? 'text-zinc-100' : ''), (loreForm.controls.weight.value !== 1.0 ? 'bg-zinc-900' : ''), (loreForm.controls.weight.value !== 1.0 ? 'border-zinc-800' : ''), (loreForm.controls.weight.value !== 1.0 ? 'text-zinc-400' : '')].join(" ")}>
+                   className={['px-2 py-1.5 rounded-sm border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 1.0 ? 'bg-zinc-800 border-zinc-600 text-zinc-100' : 'bg-zinc-900 border-zinc-800 text-zinc-400')].join(" ")}>
                     <Icon name="memory" className="text-[12px] w-[12px] h-[12px]" />
                     <span>Standar (1.0x)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { setFormWeight(1.5); }}
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                   className={['px-2 py-1.5 rounded-lg border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 1.5 ? 'bg-indigo-950/60' : ''), (loreForm.controls.weight.value === 1.5 ? 'border-indigo-500/60' : ''), (loreForm.controls.weight.value === 1.5 ? 'text-indigo-200' : ''), (loreForm.controls.weight.value !== 1.5 ? 'bg-zinc-900' : ''), (loreForm.controls.weight.value !== 1.5 ? 'border-zinc-800' : ''), (loreForm.controls.weight.value !== 1.5 ? 'text-zinc-400' : '')].join(" ")}>
+                   className={['px-2 py-1.5 rounded-sm border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 1.5 ? 'bg-indigo-950/60 border-indigo-500/60 text-indigo-200' : 'bg-zinc-900 border-zinc-800 text-zinc-400')].join(" ")}>
                     <Icon name="priority_high" className="text-[12px] w-[12px] h-[12px]" />
                     <span>Penting (1.5x)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { setFormWeight(2.0); }}
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                   className={['px-2 py-1.5 rounded-lg border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 2.0 ? 'bg-fuchsia-950/60' : ''), (loreForm.controls.weight.value === 2.0 ? 'border-fuchsia-500/60' : ''), (loreForm.controls.weight.value === 2.0 ? 'text-fuchsia-200' : ''), (loreForm.controls.weight.value !== 2.0 ? 'bg-zinc-900' : ''), (loreForm.controls.weight.value !== 2.0 ? 'border-zinc-800' : ''), (loreForm.controls.weight.value !== 2.0 ? 'text-zinc-400' : '')].join(" ")}>
+                   className={['px-2 py-1.5 rounded-sm border text-[10px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer', (loreForm.controls.weight.value === 2.0 ? 'bg-fuchsia-950/60 border-fuchsia-500/60 text-fuchsia-200' : 'bg-zinc-900 border-zinc-800 text-zinc-400')].join(" ")}>
                     <Icon name="star" className="text-[12px] w-[12px] h-[12px]" />
                     <span>Kanon (2.0x)</span>
                   </button>
@@ -716,7 +684,7 @@ export function KnowledgeGraph() {
                   type="button"
                   onClick={() => { closeLoreForm(); }}
                   
-                 className={['px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium flex items-center gap-1 cursor-pointer'].join(" ")}>
+                 className={['px-3 py-1.5 rounded-sm bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium flex items-center gap-1 cursor-pointer'].join(" ")}>
                   <Icon name="close" className="text-[13px] w-[13px] h-[13px]" />
                   <span>Batal</span>
                 </button>
@@ -724,7 +692,7 @@ export function KnowledgeGraph() {
                   type="submit"
                   disabled={loreForm.invalid}
                   
-                 className={['px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-40 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer'].join(" ")}>
+                 className={['px-3 py-1.5 rounded-sm bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-40 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer'].join(" ")}>
                   <Icon name="save" className="text-[13px] w-[13px] h-[13px]" />
                   <span>{editingOriginalFact() ? 'Simpan Perubahan' : 'Ikat ke Memori AI'}</span>
                 </button>
@@ -735,10 +703,10 @@ export function KnowledgeGraph() {
           
           <div  className={['p-4 space-y-4 flex-1'].join(" ")}>
             {getDisplayedInspectorEntities().map((entityKey) => {  return <Fragment key={entityKey}>
-              <div  className={['bg-zinc-950/90 border border-zinc-800/90 rounded-xl p-3.5 space-y-2.5'].join(" ")}>
-                <div  className={['flex items-start justify-between gap-2 border-b border-zinc-900 pb-2'].join(" ")}>
+              <div  className={['bg-zinc-900/20 border border-zinc-800 rounded-sm p-3.5 space-y-2.5'].join(" ")}>
+                <div  className={['flex items-start justify-between gap-2 border-b border-zinc-800/80 pb-2'].join(" ")}>
                   <div>
-                    <h4  className={['text-xs font-bold text-zinc-100 flex items-center gap-1.5'].join(" ")}>
+                    <h4  className={['text-xs font-semibold text-zinc-100 flex items-center gap-1.5'].join(" ")}>
                       <Icon name="account_tree" className="text-[14px] w-[14px] h-[14px] text-indigo-400" />
                       <span>{entityKey}</span>
                     </h4>
@@ -753,7 +721,7 @@ export function KnowledgeGraph() {
                       onClick={() => { openCreateFactForm(entityKey); }}
                       
                       title="Tambah fakta pada entitas ini"
-                     className={['px-2 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-fuchsia-300 border border-zinc-800 text-[10px] font-medium flex items-center gap-1 cursor-pointer'].join(" ")}>
+                     className={['px-2 py-1 rounded-sm bg-zinc-900 hover:bg-zinc-800 text-fuchsia-300 border border-zinc-800 text-[10px] font-medium flex items-center gap-1 cursor-pointer'].join(" ")}>
                       <Icon name="add" className="text-[12px] w-[12px] h-[12px]" />
                       <span>Tambah</span>
                     </button>
@@ -762,59 +730,51 @@ export function KnowledgeGraph() {
                       onClick={() => { deleteEntireEntity(entityKey); }}
                       
                       title="Hapus seluruh simpul entitas ini"
-                     className={['p-1 rounded-md bg-zinc-900 hover:bg-red-950/60 text-zinc-500 hover:text-red-400 border border-zinc-800 text-[10px] flex items-center cursor-pointer'].join(" ")}>
+                     className={['p-1 rounded-sm bg-zinc-900 hover:bg-red-950/60 text-zinc-500 hover:text-red-400 border border-zinc-800 text-[10px] flex items-center cursor-pointer'].join(" ")}>
                       <Icon name="delete_sweep" className="text-[13px] w-[13px] h-[13px]" />
                     </button>
                   </div>
                 </div>
 
-                <ul  className={['space-y-2'].join(" ")}>
+                <ul  className={['divide-y divide-zinc-800/70'].join(" ")}>
                   {getFacts(entityKey).map((fact) => { const weight = getFactWeight(entityKey, fact); return <Fragment key={fact}>
                     
-                    <li  className={['group bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/70 rounded-lg p-2.5 flex flex-col gap-1.5 transition-colors'].join(" ")}>
+                    <li  className={['group py-2.5 first:pt-1 last:pb-0 flex flex-col gap-1.5'].join(" ")}>
                       <p  className={['text-[11px] text-zinc-200 leading-relaxed break-words'].join(" ")}>
                         {fact}
                       </p>
-                      <div  className={['flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/50 text-[10px]'].join(" ")}>
+                      <div  className={['flex items-center justify-between gap-2 text-[10px]'].join(" ")}>
                         <div  className={['flex items-center gap-1.5 text-zinc-400 font-mono'].join(" ")}>
                           <span
-                            
-                            
-                            
-                           className={[(weight >= 1.8 ? 'text-fuchsia-400' : ''), (weight >= 1.8 ? 'font-bold' : ''), (weight >= 1.3 && weight < 1.8 ? 'text-indigo-300' : '')].join(" ")}>
+                           className={[(weight >= 1.8 ? 'text-fuchsia-400 font-semibold' : ''), (weight >= 1.3 && weight < 1.8 ? 'text-indigo-300' : '')].join(" ")}>
                             {getWeightLabel(weight)}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>Bobot {weight.toFixed(1)}x</span>
                         </div>
 
-                        <div  className={['flex items-center gap-1'].join(" ")}>
+                        <div  className={['flex items-center gap-1.5'].join(" ")}>
                           <button
                             type="button"
                             onClick={() => { toggleCanonWeight(entityKey, fact); }}
-                            
-                            
-                            
                             title="Sematkan sebagai Hukum Kanon Utama (2.0x) agar selalu masuk prompt AI"
-                           className={['px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-0.5 cursor-pointer', (weight >= 1.8 ? 'text-fuchsia-400' : ''), (weight < 1.8 ? 'text-zinc-400' : '')].join(" ")}>
+                           className={['px-1.5 py-0.5 rounded-sm hover:bg-zinc-800 border border-zinc-800 flex items-center gap-0.5 cursor-pointer', (weight >= 1.8 ? 'text-fuchsia-400' : 'text-zinc-400')].join(" ")}>
                             <Icon name="star" className="text-[12px] w-[12px] h-[12px]" />
                             <span>Kanon</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => { openEditFactForm(entityKey, fact); }}
-                            
                             title="Edit isi fakta ini"
-                           className={['px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 flex items-center gap-0.5 cursor-pointer'].join(" ")}>
+                           className={['px-1.5 py-0.5 rounded-sm hover:bg-zinc-800 text-zinc-300 border border-zinc-800 flex items-center gap-0.5 cursor-pointer'].join(" ")}>
                             <Icon name="edit" className="text-[12px] w-[12px] h-[12px]" />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => { deleteFact(entityKey, fact); }}
-                            
                             title="Hapus fakta ini dari ingatan AI"
-                           className={['px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-red-950/60 text-zinc-400 hover:text-red-400 border border-zinc-800 flex items-center gap-0.5 cursor-pointer'].join(" ")}>
+                           className={['px-1.5 py-0.5 rounded-sm hover:bg-red-950/60 text-zinc-400 hover:text-red-400 border border-zinc-800 flex items-center gap-0.5 cursor-pointer'].join(" ")}>
                             <Icon name="delete" className="text-[12px] w-[12px] h-[12px]" />
                           </button>
                         </div>
@@ -824,7 +784,7 @@ export function KnowledgeGraph() {
                 </ul>
               </div>
             </Fragment>; })} {getDisplayedInspectorEntities().length === 0 ? <>
-              <div  className={['text-center py-8 px-4 border border-dashed border-zinc-800 rounded-xl bg-zinc-950/40 space-y-2'].join(" ")}>
+              <div  className={['text-center py-8 px-4 border border-dashed border-zinc-800 rounded-sm bg-zinc-950/40 space-y-2'].join(" ")}>
                 <Icon name="psychology" className="text-zinc-600 text-2xl" />
                 <p  className={['text-xs text-zinc-300 font-medium'].join(" ")}>Belum ada fakta memori yang cocok.</p>
                 <p  className={['text-[11px] text-zinc-500'].join(" ")}>

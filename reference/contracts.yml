@@ -16,6 +16,7 @@ local_contracts:
   - "Keep each AGENTS.yml <=300 lines; offload detail to separate single-responsibility reference files."
   - "Every contract and reference file includes all nine unified-schema keys; use an empty list or N/A where a domain does not apply."
   - "Do not duplicate a rule across project memory and AGENTS.md; values chosen by the user belong in project memory."
+  - "Enforce single canonical ownership across UI and modules: do not copy existing tabs/panels into modals or secondary screens."
   - "Never weaken privacy, credential handling, route validation, or browser/server boundaries to satisfy a feature request."
 work_guidance:
   - "Prefer focused changes that follow the current framework, design tokens, and module ownership."
@@ -24,6 +25,6 @@ work_guidance:
 verification:
   - "Targeted tests: npx vitest run <path-to-test>."
   - "Complete test suite: npm test."
-  - "Build and type verification: npm run build and npx tsc --noEmit."
+  - "Build, lint, and type verification: npm run build, npx tsc --noEmit, and targeted eslint checks on changed files."
   - "Check each AGENTS.yml line count after edits and validate all YAML documents parse."
 child_graph_index: []

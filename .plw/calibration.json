@@ -1,0 +1,57 @@
+{
+  "schema_version": "plw-project-calibration-v1",
+  "ignore_dirs": [],
+  "exclude_paths": [
+    {
+      "pattern": "public/wasm/**",
+      "reason": "Compiled WASM runtime glue/binary loaded at runtime",
+      "added_by": "agent"
+    },
+    {
+      "pattern": "src/components/ui/**",
+      "reason": "Pre-bundled starter shadcn/ui component primitives",
+      "added_by": "agent"
+    },
+    {
+      "pattern": "src/hooks/use-mobile.tsx",
+      "reason": "Starter shadcn/ui sidebar hook unused by active game UI",
+      "added_by": "agent"
+    }
+  ],
+  "entrypoints": [
+    {
+      "pattern": "src/ai-gateway.types.ts",
+      "reason": "Ambient TypeScript module augmentation included via tsconfig",
+      "kind": "custom",
+      "added_by": "agent"
+    },
+    {
+      "pattern": "src/game/rag/lore-engine.worker.ts",
+      "reason": "Web Worker dynamically spawned via new Worker(new URL(...))",
+      "kind": "custom",
+      "added_by": "agent"
+    }
+  ],
+  "test_paths": [
+    {
+      "pattern": "src/game-tests/rag/perspective-verification-harness.ts",
+      "reason": "Shared test verification harness under src/game-tests",
+      "role": "test_helper",
+      "added_by": "agent"
+    },
+    {
+      "pattern": "src/test/setup.ts",
+      "reason": "Vitest global test setup helper",
+      "role": "test_helper",
+      "added_by": "agent"
+    }
+  ],
+  "import_aliases": [],
+  "suppress_findings": [],
+  "policy_rules": [],
+  "style_preferences": {
+    "simplify_ignore_patterns": [],
+    "notes": ""
+  },
+  "updated_at": "2026-12-17T17:16:21.255439Z"
+}

@@ -1,28 +1,6 @@
-import type {
-  FactionState,
-  NpcDailySchedule,
-  NpcState,
-  QuestState
-} from '../game-state.types';
+import { capitalizeWords, type WorldGenesisOutput } from './world-genesis.types';
 
-export interface WorldGenesisOutput {
-  factions: Record<string, FactionState>;
-  knowledgeGraph: Record<string, string[]>;
-  npcStates: Record<string, NpcState>;
-  npcSchedules?: Record<string, NpcDailySchedule>;
-  activeLoreKeys: string[];
-  quests: Record<string, QuestState>;
-  initialTrust: Record<string, number>;
-  locationId: string;
-  initialLogs: string[];
-}
-
-export function capitalizeWords(str: string): string {
-  return str
-    .split(/\s+/)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
-}
+export { capitalizeWords, type WorldGenesisOutput };
 
 // ---------------------------------------------------------------------------
 // Archetype 1: Feudal Yamato & Auralis Frontier
@@ -52,9 +30,9 @@ export function generateYamatoGenesis(
         reputation: 0,
         leader: 'Jenderal Kael'
       },
-      'Sindikat Kabut Hitam': {
-        name: 'Sindikat Kabut Hitam',
-        description: 'Jaringan penyelundup dan bandit yang bersembunyi di sekitar Whispering Woods.',
+      'Gerombolan Bukit Kabut': {
+        name: 'Gerombolan Bukit Kabut',
+        description: 'Kelompok perompak dan penyelundup lintas hutan yang sering mencegat kafilah dagang di sekitar Whispering Woods.',
         reputation: -15,
         leader: 'Goro si Tangan Besi'
       }
@@ -131,7 +109,7 @@ export function generateYamatoGenesis(
     },
     initialLogs: [
       `[World Genesis] Inisialisasi dunia Feudal Yamato ("${worldSetting}") untuk ${mcName} (${mcTitle}).`,
-      `[Faksi] 3 Faksi terdaftar: Penjaga Desa Yamato, Auralis Royal Guard, Sindikat Kabut Hitam.`,
+      `[Faksi] 3 Faksi terdaftar: Penjaga Desa Yamato, Auralis Royal Guard, Gerombolan Bukit Kabut.`,
       `[Lore] Knowledge Graph dan Lorebook Yamato/Auralis telah disinkronkan ke memori RAG.`
     ]
   };
@@ -153,9 +131,9 @@ export function generateKageGenesis(
   return {
     locationId,
     factions: {
-      'Klan Kage Bayangan': {
-        name: 'Klan Kage Bayangan',
-        description: 'Ordo shinobi tersembunyi yang beroperasi dari balik kabut lembah, menjaga keseimbangan tak terlihat.',
+      'Klan Kage Lembah Kabut': {
+        name: 'Klan Kage Lembah Kabut',
+        description: 'Ordo shinobi penjaga lembah yang beroperasi dari balik kabut pegunungan untuk mempertahankan kedaulatan wilayah.',
         reputation: 25,
         leader: 'Master Hanzou'
       },
@@ -174,7 +152,7 @@ export function generateKageGenesis(
     },
     knowledgeGraph: {
       'Lembah Kabut Kage': [
-        'Lembah terjal yang diselimuti kabut tebal abadi tempat berseminya rahasia klan bayangan.',
+        'Lembah terjal yang diselimuti kabut tebal abadi tempat berdirinya markas Klan Kage.',
         'Suhu udara dingin dan jarak pandang terbatas menjadi perisai alami klan.'
       ],
       'Puncak Jurang Gagak': [
@@ -182,11 +160,11 @@ export function generateKageGenesis(
         'Angin kencang dan suara kokok gagak sering menyamarkan desingan senjata rahasia.'
       ],
       [weapon]: [
-        `${weapon} mengalirkan energi petir frekuensi tinggi yang mampu menembus perisai dan bayangan.`,
+        `${weapon} mengalirkan energi petir frekuensi tinggi yang mampu menembus perisai baja.`,
         'Ditempa khusus untuk eksekusi senyap dan pergerakan akrobatik secepat kilat.'
       ],
       [mcName]: [
-        `Dikenal sebagai ${mcTitle} dari garis keturunan bayangan.`,
+        `Dikenal sebagai ${mcTitle} dari garis keturunan Lembah Kabut.`,
         'Mengemban misi rahasia untuk menyusup dan mengungkap konspirasi di Benteng Gagak.'
       ],
       'Misi Awal': [
@@ -211,7 +189,7 @@ export function generateKageGenesis(
         aktivitas: 'Bermeditasi di depan api dupa sambil memantau sinyal chakra klan.',
         activity: 'Meditating before clan incense altar',
         mood: 'Khidmat dan berwibawa',
-        faksi: 'Klan Kage Bayangan',
+        faksi: 'Klan Kage Lembah Kabut',
         status: 'Healthy'
       },
       'NPC_PATROLI_GAGAK': {
@@ -245,7 +223,7 @@ export function generateKageGenesis(
     },
     initialLogs: [
       `[World Genesis] Inisialisasi dunia Lembah Kabut Kage ("${worldSetting}") untuk ${mcName} (${mcTitle}).`,
-      `[Faksi] 3 Faksi terdaftar: Klan Kage Bayangan, Garnisun Benteng Gagak, Serikat Pengelana Kabut.`,
+      `[Faksi] 3 Faksi terdaftar: Klan Kage Lembah Kabut, Garnisun Benteng Gagak, Serikat Pengelana Kabut.`,
       `[Lore] Knowledge Graph dan taktik Shinobi diindeks ke dalam memori RAG.`
     ]
   };
@@ -407,7 +385,7 @@ export function generateNeonCyberGenesis(
     },
     knowledgeGraph: {
       'Kota Cyber Neon-Aura': [
-        'Metropolis bertingkat vertikal di mana gemerlap lampu neon menutupi bayangan korporasi.',
+        'Metropolis bertingkat vertikal di mana gemerlap lampu neon menutupi dominasi korporasi.',
         'Lantai atas dikuasai gedung megah elit konglomerat, lantai bawah dipadati distrik jalanan.'
       ],
       'Lorong Sektor 7': [

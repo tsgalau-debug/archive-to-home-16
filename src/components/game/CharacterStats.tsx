@@ -1,7 +1,7 @@
 import { Fragment, useState, useRef, useEffect } from "react";
 import { useGameState } from "@/game/react";
 import { Icon } from "./Icon";
-import { getEffectiveGearBonuses } from "@/game/character/character.types";
+import { useGearBonuses } from "./local-controls";
 
 export function CharacterStats({
   onToast,
@@ -10,13 +10,7 @@ export function CharacterStats({
 }) {
   const gameState = useGameState();
 
-  const gearBonuses = (() => {
-    gameState.stateVersion();
-    return getEffectiveGearBonuses(
-      gameState.mcState.equipped,
-      gameState.mcState.inventory,
-    );
-  })();
+  const gearBonuses = useGearBonuses(gameState);
 
   function getArchetypeLabel(): string {
     const arch = gameState.activeStory()?.characterArchetype || "balanced";
@@ -306,7 +300,7 @@ export function CharacterStats({
               .join(" ")}
           >
             <h3
-              className={["text-xs font-semibold text-zinc-300 tracking-tight"]
+              className={["text-xs font-semibold text-zinc-200"]
                 .filter(Boolean)
                 .join(" ")}
             >

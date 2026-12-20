@@ -4,10 +4,19 @@ import type {
   McState,
   StoryImpact
 } from '../game-state.types';
+import { getWeekdayName } from './temporal-speech-guard';
 
 export interface McProgressionResult {
   nextMcState: Partial<McState>;
   generatedLogs: string[];
+}
+
+export function countInventoryItems(items: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    counts.set(item, (counts.get(item) ?? 0) + 1);
+  }
+  return counts;
 }
 
 export function computeMcStateProgression(
@@ -29,7 +38,11 @@ export function computeMcStateProgression(
   const parsedMaxSp = Number(currentMcState.stats?.['maxSp']);
   const prevMaxSp = Number.isFinite(parsedMaxSp) && parsedMaxSp > 0 ? parsedMaxSp : 50;
   let currentLevel = Math.max(1, Number.isFinite(Number(currentMcState.level)) ? Number(currentMcState.level) : 1);
-  let currentExp = Math.max(0, Number.isFinite(Number(currentMcState.exp)) ? Number(currentMcState.exp) : 35);
+  const parsedCurrentExp =
+    currentMcState.exp !== undefined && currentMcState.exp !== null
+      ? Number(currentMcState.exp)
+      : Number.NaN;
+  let currentExp = Math.max(0, Number.isFinite(parsedCurrentExp) ? parsedCurrentExp : 0);
   let currentMaxExp = Number.isFinite(Number(currentMcState.maxExp)) && Number(currentMcState.maxExp) > 0
     ? Number(currentMcState.maxExp)
     : 100;
@@ -76,17 +89,17 @@ export function computeMcStateProgression(
   }
 
   let targetHp = leveledUp ? targetMaxHp : prevHp;
-  if (incomingStats['hp'] !== undefined) {
+  if (!leveledUp && incomingStats['hp'] !== undefined) {
     const parsedHp = Number(incomingStats['hp']);
-    if (!Number.isNaN(parsedHp)) {
+    if (Number.isFinite(parsedHp)) {
       targetHp = Math.min(targetMaxHp, Math.max(0, parsedHp));
     }
   }
 
   let targetSp = leveledUp ? targetMaxSp : prevSp;
-  if (incomingStats['sp'] !== undefined) {
+  if (!leveledUp && incomingStats['sp'] !== undefined) {
     const parsedSp = Number(incomingStats['sp']);
-    if (!Number.isNaN(parsedSp)) {
+    if (Number.isFinite(parsedSp)) {
       targetSp = Math.min(targetMaxSp, Math.max(0, parsedSp));
     }
   }
@@ -119,24 +132,48 @@ export function computeMcStateProgression(
     }
   }
 
-  // 4. Resolve Trust
-  const mergedTrust: Record<string, string | number> = {
-    ...prevTrust,
-    ...(newState.trust ?? {})
-  };
+  // 4. Resolve Trust (normalize numeric trust values and discard invalid strings)
+  const mergedTrust: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(prevTrust)) {
+    const parsed = v !== undefined && v !== null && String(v).trim() !== '' ? Number(v) : Number.NaN;
+    mergedTrust[k] = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 50;
+  }
+  for (const [k, v] of Object.entries(newState.trust ?? {})) {
+    const parsed = v !== undefined && v !== null && String(v).trim() !== '' ? Number(v) : Number.NaN;
+    if (Number.isFinite(parsed)) {
+      mergedTrust[k] = Math.max(0, Math.min(100, parsed));
+    } else if (mergedTrust[k] === undefined) {
+      mergedTrust[k] = 50;
+    }
+  }
   const trustChanges: Record<string, number> = {};
   for (const [k, v] of Object.entries(mergedTrust)) {
-    const numV = Number(v) || 50;
-    const prevV = Number(prevTrust[k]) || 50;
+    const numV = Number(v);
+    const rawPrev = prevTrust[k];
+    const parsedPrev =
+      rawPrev !== undefined && rawPrev !== null && String(rawPrev).trim() !== ''
+        ? Number(rawPrev)
+        : Number.NaN;
+    const prevV = Number.isFinite(parsedPrev) ? Math.max(0, Math.min(100, parsedPrev)) : 50;
     if (numV !== prevV) {
       trustChanges[k] = numV - prevV;
     }
   }
 
-  // 5. Resolve Inventory
+  // 5. Resolve Inventory (count-aware multiset diff so duplicate/stackable items are tracked accurately)
   const incomingInventory = newState.inventory ? [...newState.inventory] : prevInventory;
-  const itemsAdded = incomingInventory.filter(i => !prevInventory.includes(i));
-  const itemsRemoved = prevInventory.filter(i => !incomingInventory.includes(i));
+  const prevCounts = countInventoryItems(prevInventory);
+  const nextCounts = countInventoryItems(incomingInventory);
+  const itemsAdded: string[] = [];
+  const itemsRemoved: string[] = [];
+  for (const [item, count] of nextCounts.entries()) {
+    const diff = count - (prevCounts.get(item) ?? 0);
+    for (let i = 0; i < diff; i++) itemsAdded.push(item);
+  }
+  for (const [item, count] of prevCounts.entries()) {
+    const diff = count - (nextCounts.get(item) ?? 0);
+    for (let i = 0; i < diff; i++) itemsRemoved.push(item);
+  }
 
   // 6. Compute Story Impact summary
   const hpDelta = targetHp - prevHp;
@@ -186,10 +223,31 @@ export function computeMcStateProgression(
     timestamp: temporal.resolvedTime
   };
 
+  const nextStatus =
+    typeof newState.status === 'string' && newState.status.trim().length > 0
+      ? newState.status.trim()
+      : currentMcState.status;
+  const nextLocation =
+    typeof newState.location === 'string' && newState.location.trim().length > 0
+      ? newState.location.trim()
+      : currentMcState.location;
+  const nextLocationName =
+    typeof newState.locationName === 'string' && newState.locationName.trim().length > 0
+      ? newState.locationName.trim()
+      : currentMcState.locationName;
+  const nextAction =
+    typeof newState.action === 'string' ? newState.action : currentMcState.action;
+  const nextDialogue =
+    typeof newState.dialogue === 'string' ? newState.dialogue : currentMcState.dialogue;
+
   return {
     nextMcState: {
       ...currentMcState,
-      ...newState,
+      ...(nextStatus !== undefined ? { status: nextStatus } : {}),
+      ...(nextLocation !== undefined ? { location: nextLocation } : {}),
+      ...(nextLocationName !== undefined ? { locationName: nextLocationName } : {}),
+      ...(nextAction !== undefined ? { action: nextAction } : {}),
+      ...(nextDialogue !== undefined ? { dialogue: nextDialogue } : {}),
       time: temporal.resolvedTime,
       day: temporal.resolvedDay,
       level: currentLevel,
@@ -239,8 +297,8 @@ export function resolveTemporalProgression(
   const prevParsed = parseClock(prevTimeStr);
   const nextParsed = parseClock(incomingTimeStr);
 
-  const resolvedMinutes = nextParsed.valid ? nextParsed.totalMinutes : prevParsed.totalMinutes;
-  const resolvedTime = formatClock(resolvedMinutes);
+  let resolvedMinutes = nextParsed.valid ? nextParsed.totalMinutes : prevParsed.totalMinutes;
+  let resolvedTime = formatClock(resolvedMinutes);
 
   // Guard against template leak "day": 0 or backward day regression
   let candidateDay = prevDay;
@@ -255,11 +313,24 @@ export function resolveTemporalProgression(
   if (nextParsed.valid) {
     const crossedMidnight =
       nextParsed.overflowDays > 0 || (prevHour >= 18 && nextHour < 6);
+    const sameDayBackwardJump =
+      candidateDay === prevDay &&
+      !crossedMidnight &&
+      nextParsed.totalMinutes < prevParsed.totalMinutes;
+
     if (crossedMidnight && candidateDay === prevDay) {
       candidateDay = prevDay + Math.max(1, nextParsed.overflowDays);
-      dayRolloverLog = `[Chronos] Pergantian hari: Memasuki Hari ke-${candidateDay} (${resolvedTime}).`;
+      dayRolloverLog = `[Chronos] Pergantian hari: Memasuki Hari ke-${candidateDay} (${getWeekdayName(candidateDay)}, ${resolvedTime}).`;
+    } else if (sameDayBackwardJump) {
+      if (prevHour >= 17 && nextHour <= 11) {
+        candidateDay = prevDay + 1;
+        dayRolloverLog = `[Chronos] Pergantian hari: Memasuki Hari ke-${candidateDay} (${getWeekdayName(candidateDay)}, ${resolvedTime}).`;
+      } else {
+        resolvedMinutes = prevParsed.totalMinutes;
+        resolvedTime = formatClock(resolvedMinutes);
+      }
     } else if (candidateDay > prevDay) {
-      dayRolloverLog = `[Chronos] Pergantian hari: Memasuki Hari ke-${candidateDay} (${resolvedTime}).`;
+      dayRolloverLog = `[Chronos] Pergantian hari: Memasuki Hari ke-${candidateDay} (${getWeekdayName(candidateDay)}, ${resolvedTime}).`;
     }
   }
 
@@ -297,10 +368,14 @@ export function consumeInventoryItem(
     ? { ...currentMcState.stats }
     : { hp: 85, maxHp: 100, sp: 42, maxSp: 50 };
 
-  const currentHp = typeof stats['hp'] === 'number' ? stats['hp'] : Number(stats['hp']) || 85;
-  const maxHp = typeof stats['maxHp'] === 'number' ? stats['maxHp'] : 100;
-  const currentSp = typeof stats['sp'] === 'number' ? stats['sp'] : Number(stats['sp']) || 42;
-  const maxSp = typeof stats['maxSp'] === 'number' ? stats['maxSp'] : 50;
+  const rawHp = stats['hp'] !== undefined && stats['hp'] !== null && String(stats['hp']).trim() !== '' ? Number(stats['hp']) : Number.NaN;
+  const currentHp = Number.isFinite(rawHp) ? Math.max(0, rawHp) : 85;
+  const rawMaxHp = Number(stats['maxHp']);
+  const maxHp = Number.isFinite(rawMaxHp) && rawMaxHp > 0 ? rawMaxHp : 100;
+  const rawSp = stats['sp'] !== undefined && stats['sp'] !== null && String(stats['sp']).trim() !== '' ? Number(stats['sp']) : Number.NaN;
+  const currentSp = Number.isFinite(rawSp) ? Math.max(0, rawSp) : 42;
+  const rawMaxSp = Number(stats['maxSp']);
+  const maxSp = Number.isFinite(rawMaxSp) && rawMaxSp > 0 ? rawMaxSp : 50;
 
   const hpBonus = info.consumableEffect?.hp ?? 25;
   const spBonus = info.consumableEffect?.sp ?? 15;
@@ -595,7 +670,7 @@ export function dropMcItem(
   const inventory = [...currentMcState.inventory];
   inventory.splice(idx, 1);
   const equipped = currentMcState.equipped ? { ...currentMcState.equipped } : undefined;
-  if (equipped) {
+  if (equipped && !inventory.includes(item)) {
     for (const slot of ['weapon', 'armor', 'accessory', 'bag'] as const) {
       if (equipped[slot] === item) {
         equipped[slot] = undefined;

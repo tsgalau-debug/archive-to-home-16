@@ -19,9 +19,9 @@ describe('World Genesis Reference Machine', () => {
 
     expect(Object.keys(genesis.factions)).toContain('Penjaga Desa Yamato');
     expect(Object.keys(genesis.factions)).toContain('Auralis Royal Guard');
-    expect(Object.keys(genesis.factions)).toContain('Sindikat Kabut Hitam');
+    expect(Object.keys(genesis.factions)).toContain('Gerombolan Bukit Kabut');
     expect(genesis.factions['Penjaga Desa Yamato'].reputation).toBeGreaterThan(0);
-    expect(genesis.factions['Sindikat Kabut Hitam'].reputation).toBeLessThan(0);
+    expect(genesis.factions['Gerombolan Bukit Kabut'].reputation).toBeLessThan(0);
 
     expect(genesis.knowledgeGraph['Desa Yamato']).toBeDefined();
     expect(genesis.knowledgeGraph['Pedang Legendaris']).toBeDefined();
@@ -36,9 +36,9 @@ describe('World Genesis Reference Machine', () => {
 
   it('should initialize Shinobi Kage world package accurately', () => {
     const payload: CreateStoryPayload = {
-      title: 'Bayangan Klan Kage',
+      title: 'Klan Kage Lembah Kabut',
       mcName: 'Ren',
-      mcTitle: 'Shinobi Bayangan',
+      mcTitle: 'Shinobi Pengintai',
       worldSetting: 'Lembah Kabut Kage',
       locationName: 'Puncak Jurang Gagak',
       initialWeapon: 'Belati Kembar Chidori',
@@ -47,10 +47,10 @@ describe('World Genesis Reference Machine', () => {
 
     const genesis = generateWorldGenesis(payload);
 
-    expect(Object.keys(genesis.factions)).toContain('Klan Kage Bayangan');
+    expect(Object.keys(genesis.factions)).toContain('Klan Kage Lembah Kabut');
     expect(Object.keys(genesis.factions)).toContain('Garnisun Benteng Gagak');
     expect(Object.keys(genesis.factions)).toContain('Serikat Pengelana Kabut');
-    expect(genesis.factions['Klan Kage Bayangan'].leader).toBe('Master Hanzou');
+    expect(genesis.factions['Klan Kage Lembah Kabut'].leader).toBe('Master Hanzou');
 
     expect(genesis.knowledgeGraph['Lembah Kabut Kage']).toBeDefined();
     expect(genesis.knowledgeGraph['Puncak Jurang Gagak']).toBeDefined();
@@ -312,13 +312,30 @@ describe('World Genesis Reference Machine', () => {
     expect(genesis.npcStates['NPC_CUSTOM_HANA']?.nama).toBe('Hana');
     expect(genesis.npcStates['NPC_CUSTOM_HANA']?.aktivitas.toLowerCase()).toContain('merapikan halaman depan');
 
-    // Domestic custom story must NOT inject generic "Komandan" or "Sindikat Bayangan"
+    // Domestic & default custom stories must NOT inject generic "Komandan" or shadow-faction tropes
     const allFactionsJson = JSON.stringify(genesis.factions);
     const allNpcsJson = JSON.stringify(genesis.npcStates);
     expect(allFactionsJson).not.toContain('Sindikat Bayangan');
+    expect(allFactionsJson).not.toContain('Fraksi Bayangan');
     expect(allFactionsJson).not.toContain('Otoritas Penjaga');
     expect(allNpcsJson).not.toContain('Komandan');
     expect(allNpcsJson).not.toContain('Operatif');
+
+    const sandboxGenesis = generateWorldGenesis({
+      title: 'Skenario Bebas (Sandbox)',
+      mcName: 'Arka',
+      mcTitle: 'Pengembara',
+      worldSetting: 'Lembah Timur',
+      locationName: 'Gerbang Selatan',
+      initialWeapon: 'Pedang Tempa',
+      prologuePrompt: 'Memulai perjalanan baru melintasi lembah.'
+    });
+    const sandboxBundle = JSON.stringify({
+      factions: sandboxGenesis.factions,
+      npcStates: sandboxGenesis.npcStates,
+      knowledgeGraph: sandboxGenesis.knowledgeGraph
+    });
+    expect(sandboxBundle).not.toMatch(/Sindikat Bayangan|Fraksi Bayangan|Klan Kage Bayangan|Operatif Bayangan|NPC_SHADOW_OPERATIVE/i);
 
     // Initial quest and knowledgeGraph must reference Aiko
     expect(genesis.knowledgeGraph['Aiko']).toBeDefined();
@@ -335,7 +352,11 @@ describe('World Genesis Reference Machine', () => {
 
     const service = new GameStateService();
     (service as any).db = {
-      stories: { put: async () => {}, get: async () => undefined },
+      stories: {
+        put: async () => {},
+        get: async () => undefined,
+        orderBy: () => ({ reverse: () => ({ toArray: async () => [] }) })
+      },
       sessions: { put: async () => {}, get: async () => undefined },
       engineState: { put: async () => {}, get: async () => undefined }
     };
@@ -631,6 +652,95 @@ describe('World Genesis Reference Machine', () => {
 
     const hydrated = hydrateSessionStatePayload({}, service.mcState, {}, 'Ringkasan');
     expect(hydrated.aiModel).toBe('gemini-3.5-flash-lite');
+  });
+
+  it('REG-20261217-015: should NOT assign trust 70 to un-met custom NPCs lacking friendship context in world/prologue', async () => {
+    const { inferInitialCustomNpcTrust, STRANGER_DEFAULT_TRUST } = await import('../game/world-genesis');
+    const { GameStateService } = await import('../game/game-state.service');
+    const { buildScopedSystemRules } = await import('../game/system-rules');
+
+    // 1. Custom story with structured NPC who has never met MC and no friendship context
+    const genesis = generateWorldGenesis({
+      title: 'Pelabuhan Kabut',
+      mcName: 'Raka',
+      mcTitle: 'Pelaut Muda',
+      worldSetting: 'Kerajaan Maritim Selatan tempat tinggal adikku Mira di desa asal',
+      locationName: 'Dermaga Utara',
+      initialWeapon: 'Belati Besi',
+      prologuePrompt: 'Raka baru turun dari kapal dagang di dermaga yang ramai dan mendengar rumor tentang Vael yang berdiri di menara suar.',
+      initialNpcs: [
+        {
+          nama: 'Lyra',
+          peran: 'Penjaga Mercusuar',
+          scheduleArchetype: 'guard',
+        },
+      ],
+    });
+
+    expect(genesis.initialTrust['Lyra']).toBe(STRANGER_DEFAULT_TRUST);
+    expect(genesis.initialTrust['Lyra']).toBeLessThan(40);
+    expect(genesis.npcStates['NPC_CUSTOM_LYRA']?.aktivitas).not.toContain('bersama Raka');
+    expect(genesis.npcStates['NPC_CUSTOM_LYRA']?.mood).toBe('Netral');
+    expect(genesis.knowledgeGraph['Lyra']?.join(' ')).toContain('Belum saling mengenal');
+
+    // Extracted rumor NPC "Vael" must also start as stranger (<= 39), never 60/70
+    expect(genesis.initialTrust['Vael']).toBe(STRANGER_DEFAULT_TRUST);
+
+    // Unrelated world-setting mention ("adikku Mira") must NOT leak friendship trust to "Bram"
+    const bramTrust = inferInitialCustomNpcTrust({
+      npcName: 'Bram',
+      peran: 'Penjaga Gerbang',
+      worldSetting: 'Kerajaan Maritim Selatan tempat tinggal adikku Mira',
+      prologuePrompt: 'Raka baru tiba di Dermaga Utara.',
+      mcName: 'Raka',
+    });
+    expect(bramTrust).toBe(STRANGER_DEFAULT_TRUST);
+
+    // Explicit friendship context for a specific NPC still resolves high trust
+    const nadiaTrust = inferInitialCustomNpcTrust({
+      npcName: 'Nadia',
+      peran: 'Sahabat Masa Kecil Raka',
+      mcName: 'Raka',
+    });
+    expect(nadiaTrust).toBeGreaterThanOrEqual(70);
+
+    // Default synthesized fallback NPCs in an unfamiliar custom world must also start <= 40
+    const blankCustomGenesis = generateWorldGenesis({
+      title: 'Langit Timur',
+      mcName: 'Arga',
+      mcTitle: 'Pengembara',
+      worldSetting: 'Lembah Angin Timur',
+      locationName: 'Gerbang Lembah',
+      initialWeapon: 'Tombak Kayu',
+      prologuePrompt: 'Tiba sendirian di gerbang lembah berbatu.',
+    });
+    for (const [npcName, trustScore] of Object.entries(blankCustomGenesis.initialTrust)) {
+      expect(trustScore, `Fallback NPC ${npcName} should start <= 40`).toBeLessThanOrEqual(40);
+    }
+
+    // 2. upsertCustomNpc without explicit trust & buildScopedSystemRules status_relasi
+    const service = new GameStateService();
+    (service as any).db = {
+      stories: { put: async () => {}, get: async () => undefined, toArray: async () => [], orderBy: () => ({ reverse: () => ({ toArray: async () => [] }) }) },
+      sessions: { put: async () => {}, get: async () => undefined },
+      engineState: { put: async () => {}, get: async () => undefined }
+    };
+    service.upsertCustomNpc({
+      nama: 'Dorian',
+      scheduleArchetype: 'resident',
+      lokasi: 'Dermaga Utara',
+    });
+    expect(service.getNpcTrust('Dorian')).toBe(STRANGER_DEFAULT_TRUST);
+    expect(service.npcStates['NPC_CUSTOM_DORIAN']?.peran).not.toContain('Kerabat');
+
+    const scopedRules = buildScopedSystemRules({
+      mcState: service.mcState,
+      npcStates: service.npcStates,
+      factions: service.factions,
+      knowledgeGraph: service.knowledgeGraph,
+    });
+    const dorianScoped = scopedRules.active_story_context.known_npcs.find((n) => n.nama === 'Dorian');
+    expect(dorianScoped?.status_relasi).toContain('Belum Pernah Bertemu');
   });
 });
 

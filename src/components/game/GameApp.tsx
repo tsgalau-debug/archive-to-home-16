@@ -5,9 +5,10 @@ import { Story } from "./Story";
 import { Character } from "./Character";
 import { NpcMap } from "./NpcMap";
 import { EngineLog } from "./EngineLog";
-import { RagDiagnostics } from "./RagDiagnostics";
+import { RagDiagnostics, type RagSubTab } from "./RagDiagnostics";
 import { StoryManager } from "./StoryManager";
 import { SystemModal, type ActiveModalType } from "./SystemModal";
+import { getWeekdayName } from "@/game/game-state/temporal-speech-guard";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -22,6 +23,7 @@ export default function GameApp() {
   const gs = useGameState();
   gs.stateVersion();
   const [activeModal, setActiveModal] = useState<ActiveModalType>("none");
+  const [ragSubTab, setRagSubTab] = useState<RagSubTab>("orchestrator");
   const activeTab = gs.activeTab();
   const setTab = (t: string) => gs.activeTab.set(t);
   const mc = gs.mcState;
@@ -34,22 +36,22 @@ export default function GameApp() {
             id="btn-open-story-manager"
             onClick={() => gs.showStoryManagerModal.set(true)}
             title="Pilih atau Buat Cerita Baru"
-            className="group flex items-center gap-2 text-left py-1 text-zinc-100 hover:text-emerald-400 transition-colors min-w-0"
+            className="group flex items-center gap-2 text-left py-1.5 text-zinc-100 hover:text-emerald-400 transition-colors min-w-0"
           >
-            <Icon name="auto_stories" className="text-[15px] w-[15px] h-[15px] text-emerald-400 shrink-0" />
-            <span className="font-semibold text-xs tracking-tight truncate max-w-[160px] sm:max-w-[260px]">
+            <Icon name="auto_stories" className="text-[16px] w-[16px] h-[16px] text-emerald-400 shrink-0" />
+            <span className="font-semibold text-xs truncate max-w-[160px] sm:max-w-[260px]">
               {gs.activeStory()?.title || "Pilih Cerita"}
             </span>
             <Icon
               name="expand_more"
-              className="text-[14px] w-[14px] h-[14px] text-zinc-500 group-hover:text-emerald-400 transition-colors shrink-0"
+              className="text-[15px] w-[15px] h-[15px] text-zinc-500 group-hover:text-emerald-400 transition-colors shrink-0"
             />
           </button>
           <span className="text-zinc-800 hidden md:inline select-none" aria-hidden="true">|</span>
           <div className="hidden md:flex items-center gap-2 text-[11px] text-zinc-400 font-mono tabular-nums truncate">
             <span className="text-zinc-200 font-sans font-medium truncate max-w-[150px]">{mc.name}</span>
             <span className="text-zinc-700" aria-hidden="true">·</span>
-            <span>Hari {mc.day || 1}</span>
+            <span>Hari {mc.day || 1} ({getWeekdayName(mc.day)})</span>
             <span className="text-zinc-700" aria-hidden="true">·</span>
             <span className="text-emerald-400/90">{mc.time || "08:00"}</span>
             <span className="text-zinc-700" aria-hidden="true">·</span>
@@ -64,7 +66,10 @@ export default function GameApp() {
                 <span className="text-zinc-700" aria-hidden="true">·</span>
                 <button
                   type="button"
-                  onClick={() => setActiveModal("timeline")}
+                  onClick={() => {
+                    setRagSubTab("timeline");
+                    setTab("diagnostics");
+                  }}
                   title="Sedang berada di cabang garis waktu paralel"
                   className="text-purple-400 hover:text-purple-300 flex items-center gap-1 font-sans font-medium cursor-pointer"
                 >
@@ -76,7 +81,7 @@ export default function GameApp() {
           </div>
         </div>
 
-        <div className="sm:hidden flex-1 min-w-0 flex items-center justify-end pr-6">
+        <div className="sm:hidden flex-1 min-w-0 flex items-center justify-end pr-2">
           <span
             className="text-[11px] font-mono text-zinc-300 truncate text-right"
             title={mc.locationName || mc.location}
@@ -92,7 +97,7 @@ export default function GameApp() {
               id={`tab-${t.id}`}
               onClick={() => setTab(t.id)}
               className={cn(
-                "h-full px-2.5 border-b-2 text-xs font-medium tracking-tight transition-colors flex items-center gap-1.5 hover:text-zinc-200 whitespace-nowrap shrink-0",
+                "h-full px-2.5 border-b-2 text-xs font-medium transition-colors flex items-center gap-1.5 hover:text-zinc-200 whitespace-nowrap shrink-0",
                 activeTab === t.id ? "border-emerald-500 text-zinc-100" : "border-transparent text-zinc-500",
               )}
             >
@@ -105,7 +110,7 @@ export default function GameApp() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             id="btn-open-system-modal"
-            onClick={() => setActiveModal("settings" as ActiveModalType)}
+            onClick={() => setActiveModal("settings")}
             aria-label="Buka Pengaturan Sistem"
             className="text-zinc-400 hover:text-zinc-100 text-xs font-medium py-1.5 px-2.5 border-l border-zinc-800/80 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
@@ -137,7 +142,7 @@ export default function GameApp() {
           )}
           {activeTab === "diagnostics" && (
             <div className="flex-1 h-full overflow-hidden">
-              <RagDiagnostics />
+              <RagDiagnostics subTab={ragSubTab} onSubTabChange={setRagSubTab} />
             </div>
           )}
         </div>
@@ -166,7 +171,6 @@ export default function GameApp() {
       {gs.showStoryManagerModal() && <StoryManager onClose={() => gs.showStoryManagerModal.set(false)} />}
       <SystemModal
         activeModal={activeModal}
-        onSelectModal={setActiveModal}
         onClose={() => setActiveModal("none")}
       />
     </div>

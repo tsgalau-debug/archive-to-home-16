@@ -83,7 +83,9 @@ export function buildDefaultSandboxStoryAndSession(
     storySummary: initialMeta.summary,
     quests: genesis.quests,
     combat: { inCombat: false, enemies: [], advantage: 'neutral' },
-    aiModel: 'gemini-3.5-flash-lite'
+    aiModel: 'gemini-3.5-flash-lite',
+    aiThinkingLevel: 'high',
+    guardAudits: []
   };
   return { initialMeta, initialSession };
 }
@@ -129,7 +131,8 @@ function mergeCustomInventory(baseInventory: string[], customInventory?: string[
 
 export function buildNewStoryMetaAndSession(
   payload: CreateStoryPayload,
-  aiModel: string
+  aiModel: string,
+  aiThinkingLevel = 'high'
 ): { storyId: string; newMeta: StoryMetadata; newSession: StorySessionData } {
   const storyId = 'story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
   const mcName = payload.mcName.trim() || 'Protagonis';
@@ -211,7 +214,9 @@ export function buildNewStoryMetaAndSession(
     storySummary: newMeta.summary,
     quests: genesis.quests,
     combat: { inCombat: false, enemies: [], advantage: 'neutral' },
-    aiModel
+    aiModel,
+    aiThinkingLevel,
+    guardAudits: []
   };
 
   return { storyId, newMeta, newSession };
